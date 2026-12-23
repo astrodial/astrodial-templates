@@ -1,0 +1,98 @@
+openapi: 3.1.0
+info:
+  title: AstroDial Astrology & Electional Calendar API
+  version: 1.0.0
+  description: AI-ready Western + English BaZi + Zi Wei natal charts, noise-filtered synastry + composite chart, transits, and dynamic 90-day VoC Moon & eclipse cosmic calendar.
+servers:
+  - url: https://astrodial.p.rapidapi.com
+paths:
+  /v1/natal/hybrid:
+    post:
+      operationId: getHybridNatalChart
+      summary: Calculate hybrid Western + BaZi + Zi Wei natal chart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [birth_date]
+              properties:
+                birth_date: { type: string, description: "ISO date YYYY-MM-DD (1900-2100)" }
+                birth_time: { type: string, description: "Optional 24h local time HH:MM" }
+                gender: { type: string, enum: [male, female], default: male }
+                city: { type: string, description: "Built-in global or Greater China city name" }
+                latitude: { type: number }
+                longitude: { type: number }
+                timezone: { type: string, description: "IANA timezone e.g. America/New_York" }
+                systems:
+                  type: array
+                  items: { type: string, enum: [western, bazi, ziwei] }
+                house_system: { type: string, enum: [whole_sign, solar_sign], default: whole_sign }
+                detail_level: { type: string, enum: [full, summary], default: full }
+                lang: { type: string, enum: [en, zh-TW], default: en }
+      responses:
+        "200":
+          description: Token-optimized natal chart JSON
+  /v1/synastry:
+    post:
+      operationId: getSynastryReport
+      summary: Noise-filtered dual-chart synastry + optional Composite Chart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [person_a, person_b]
+              properties:
+                person_a: { type: object }
+                person_b: { type: object }
+                strict_sign_aspects: { type: boolean, default: true }
+                include_composite: { type: boolean, default: false }
+                lang: { type: string, enum: [en, zh-TW], default: en }
+      responses:
+        "200":
+          description: Synastry skeleton JSON
+  /v1/transits:
+    post:
+      operationId: getTransitForecast
+      summary: Personal planetary transit forecast with applying/separating detection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [birth_date, target_date]
+              properties:
+                birth_date: { type: string }
+                birth_time: { type: string }
+                city: { type: string }
+                target_date: { type: string }
+                lang: { type: string, enum: [en, zh-TW], default: en }
+      responses:
+        "200":
+          description: Transit forecast JSON
+  /v1/calendar:
+    post:
+      operationId: getCosmicCalendar
+      summary: Dynamic electional cosmic calendar (VoC Moon, eclipses, ritual windows, 12-sign impacts)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [start_date, end_date]
+              properties:
+                start_date: { type: string }
+                end_date: { type: string }
+                timezone: { type: string, default: UTC }
+                include_voc: { type: boolean, default: true }
+                include_eclipses: { type: boolean, default: true }
+                include_sign_impacts: { type: boolean, default: true }
+                lang: { type: string, enum: [en, zh-TW], default: en }
+      responses:
+        "200":
+          description: Electional cosmic calendar JSON

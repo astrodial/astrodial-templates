@@ -1,0 +1,73 @@
+{
+  "name": "AstroDial — Weekly 12-Sign Astrology Digest Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [0],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "schedule-weekly",
+      "name": "Every Sunday 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://astrodial.p.rapidapi.com/v1/calendar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Key",
+              "value": "={{ $env.RAPIDAPI_KEY }}"
+            },
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "astrodial.p.rapidapi.com"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ start_date: $now.toFormat('yyyy-MM-dd'), end_date: $now.plus({ days: 7 }).toFormat('yyyy-MM-dd'), timezone: 'America/New_York', include_voc: true, include_eclipses: true, include_sign_impacts: true, lang: 'en' }) }}"
+      },
+      "id": "fetch-cosmic-calendar",
+      "name": "Fetch Weekly Cosmic Calendar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst impacts = data.sign_house_impacts || {};\nreturn Object.entries(impacts).map(([sign, events]) => ({\n  json: {\n    sign,\n    week: `${data.meta.start_date} to ${data.meta.end_date}`,\n    house_impacts: events,\n    lunations: data.lunations,\n    stations: data.stations,\n    eclipses: data.eclipses || []\n  }\n}));"
+      },
+      "id": "split-12-signs",
+      "name": "Split into 12 Zodiac Signs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Every Sunday 09:00": {
+      "main": [[{ "node": "Fetch Weekly Cosmic Calendar", "type": "main", "index": 0 }]]
+    },
+    "Fetch Weekly Cosmic Calendar": {
+      "main": [[{ "node": "Split into 12 Zodiac Signs", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

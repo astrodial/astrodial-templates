@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "astrodial": {
+      "url": "https://YOUR_APIFY_ACTOR_STANDBY_URL/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_APIFY_API_TOKEN"
+      }
+    }
+  }
+}
