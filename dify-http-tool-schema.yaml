@@ -129,7 +129,8 @@ paths:
                 city: { type: string }
                 start_date: { type: string }
                 end_date: { type: string, description: "Max 366-day window" }
-                timezone: { type: string, default: UTC }
+                timezone: { type: string, description: "Birth-place IANA timezone (BirthProfile only)" }
+                target_timezone: { type: string, description: "Timeline window & output IANA timezone (defaults to birth-place timezone)" }
                 house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
                 include_mars: { type: boolean, default: false }
                 orb_deg: { type: number, default: 1.5 }
