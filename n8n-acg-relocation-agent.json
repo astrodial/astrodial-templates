@@ -1,67 +1,80 @@
 {
-  "name": "AstroDial — AI Digital Nomad Astrocartography & Relocation Finder Agent",
+  "name": "AstroDial — AI Digital Nomad Astrocartography & Relocation Strategist (GeoJSON + Hybrid Natal)",
   "nodes": [
     {
       "parameters": {
-        "content": "## AstroDial — AI Digital Nomad Astrocartography & Relocation Finder\n\n### What this workflow does\nTakes a traveler's birth data, life theme (`career`, `love`, `home`, `growth`, or `all`), and optional target city, then calls **AstroDial Astrocartography API (`POST /v1/astrocartography`)** to compute:\n1. **Top 5 global cities** ranked by shortest spherical distance (km) to theme-aligned planetary lines (MC/IC/ASC/DSC).\n2. **Relocation Chart** for the chosen focus city showing shifted Ascendant, Midheaven, and natal house changes.\n3. Ready-to-send **AI Relocation Brief** & formatted summary for Telegram, Slack, Email, or Notion.\n\n### Prerequisites & Setup (5 minutes)\n1. **Subscribe to AstroDial on RapidAPI** (Ultra / Mega tier unlocks `/v1/astrocartography`):\n   https://rapidapi.com/TeamAstroDial/api/astrodial\n2. **Create an HTTP Header Auth credential** in n8n:\n   - **Name:** `X-RapidAPI-Key`\n   - **Value:** Your RapidAPI key\n   - Select this credential in **Fetch Astrocartography & Ranking**.\n3. **Trigger via the built-in n8n Form** (or swap for Webhook / AI Agent tool trigger) and customize the final delivery node.\n\n### Privacy & Token Optimization\n- Sets `include_geojson: false` by default to keep LLM token usage tiny; set `include_geojson: true` if you want to pass the FeatureCollection to MapLibre (`acg-maplibre-demo.html`).\n- **Privacy:** Zero PII is stored by AstroDial.",
-        "height": 430,
-        "width": 620,
+        "content": "## AstroDial — AI Digital Nomad Astrocartography & Relocation Strategist\n\n### Why this workflow cannot be replaced by a raw LLM prompt\nLLMs hallucinate planetary lines, spherical distances, Placidus house shifts, and East Asian BaZi pillars. This workflow combines **two deterministic AstroDial API endpoints in parallel**:\n1. **`POST /v1/astrocartography`** — Global MC/IC/ASC/DSC planetary lines (GeoJSON), Top 5 city ranking (spherical km distance), and Placidus Relocation Chart house shifts.\n2. **`POST /v1/natal/hybrid`** — Cross-cultural Western + 100% English BaZi Four Pillars + Zi Wei natal baseline.\n\n### Highlights\n- **Zero-Friction Start**: Built-in n8n Form Trigger — enter birth data + goal and test in 30 seconds.\n- **True Thematic Routing (`Switch`)**: Routes `career`, `love`, and `home`/`growth` to dedicated planetary-line filters, house-shift priorities, and specialized AI Strategist prompts.\n- **1-Click Interactive World Map**: Automatically builds a compact GeoJSON preview URL (`geojson.io`) plotting your theme planetary lines + Top 3 city pins — plus attaches the full `.geojson` file to the email for MapLibre / QGIS.\n- **Minimal Credentials (4 total)**: AstroDial RapidAPI Key (`httpHeaderAuth`, shared across both API nodes), OpenAI API, Gmail, and optional Google Sheets shortlist logger (swap to Notion/Slack if preferred).\n\n### Setup (5 Minutes)\n1. Subscribe to **AstroDial on RapidAPI** (Ultra / Mega unlocks `/v1/astrocartography`): https://rapidapi.com/TeamAstroDial/api/astrodial\n2. Create an **HTTP Header Auth** credential (`Name: X-RapidAPI-Key`, `Value: <your key>`) and select it in both AstroDial HTTP nodes.\n3. Connect **OpenAI**, **Gmail**, and (optionally) **Google Sheets** (set your Sheet ID in *Log Shortlist to Google Sheets* or disable that branch).\n4. Open the Form URL, submit a test profile, and check your inbox!\n\n*Live Playground: https://astrodial.app · Zero PII stored by AstroDial.*",
+        "height": 470,
+        "width": 760,
         "color": 5
       },
-      "id": "note-acg-overview",
-      "name": "Setup & Overview",
+      "id": "note-overview",
+      "name": "Setup & Architecture Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [140, 40]
+      "position": [80, -240]
     },
     {
       "parameters": {
-        "content": "### 1. Capture Birth Data & Life Theme\nCollects birth date, time, city, relocation theme (`career`/`love`/`home`/`growth`), and optional focus city.",
-        "height": 260,
-        "width": 460,
+        "content": "### Stage 1 · Capture & Parallel Ephemeris Fetch\nCaptures birth details, relocation goal, and optional focus city via Form Trigger, then queries **Astrocartography (GeoJSON + Ranking + Relocation)** and **Hybrid Natal (Western + BaZi + Zi Wei)** in parallel.",
+        "height": 440,
+        "width": 660,
         "color": 4
       },
-      "id": "note-acg-input",
-      "name": "Step 1-2 Note",
+      "id": "note-stage-1",
+      "name": "Stage 1 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [160, 500]
+      "position": [80, 270]
     },
     {
       "parameters": {
-        "content": "### 2. Rank Top Nomad Cities & Guard Errors\nFormats the top 5 ranked cities (distance in km + nearest planetary lines) and Relocation Chart house shifts.",
-        "height": 260,
-        "width": 480,
+        "content": "### Stage 2 · Merge, Guard & Thematic Switch\nCombines both API payloads, stops cleanly on invalid city/API errors, and routes each goal (`career` / `love` / `home & growth`) to tailored planetary-line filters and domain-expert AI system prompts.",
+        "height": 540,
+        "width": 860,
         "color": 6
       },
-      "id": "note-acg-format",
-      "name": "Step 3-4 Note",
+      "id": "note-stage-2",
+      "name": "Stage 2 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [660, 500]
+      "position": [770, 220]
     },
     {
       "parameters": {
-        "content": "### 3. Deliver Relocation Report\nSends the city ranking and relocation brief by Email (or connect an OpenAI/Claude node for narrative synthesis).",
-        "height": 260,
-        "width": 320,
+        "content": "### Stage 3 · Interactive World Map & AI Synthesis\nBuilds a **1-click `geojson.io` live map link** (highlighted planetary lines + `#1/#2/#3` city pins), fuses relocation house shifts with BaZi context, and synthesizes an actionable bilingual guide via OpenAI.",
+        "height": 480,
+        "width": 640,
+        "color": 2
+      },
+      "id": "note-stage-3",
+      "name": "Stage 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1660, 250]
+    },
+    {
+      "parameters": {
+        "content": "### Stage 4 · Branded HTML Email, GeoJSON Attachment & Sheet Log\nRenders a horological HTML email with the 1-click Map CTA, attaches the full `.geojson` file for MapLibre/QGIS, and logs the Top 3 shortlist to Google Sheets *(optional — disable or swap to Notion/Slack)*.",
+        "height": 480,
+        "width": 700,
         "color": 3
       },
-      "id": "note-acg-output",
-      "name": "Step 5 Note",
+      "id": "note-stage-4",
+      "name": "Stage 4 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1180, 500]
+      "position": [2330, 250]
     },
     {
       "parameters": {
-        "formTitle": "AstroDial — Digital Nomad Astrocartography Finder",
-        "formDescription": "Enter your birth details to rank the best global cities for your chosen theme.",
+        "formTitle": "AstroDial — AI Digital Nomad Astrocartography Strategist",
+        "formDescription": "Enter your birth details and relocation goal to receive a Top 5 ranked city brief, Placidus relocation house shifts, an interactive world map link, and a downloadable GeoJSON file.",
         "formFields": {
           "values": [
             {
               "fieldLabel": "Birth Date (YYYY-MM-DD)",
-              "placeholder": "1990-08-15",
+              "placeholder": "1992-07-19",
               "requiredField": true
             },
             {
@@ -71,37 +84,66 @@
             },
             {
               "fieldLabel": "Birth City",
-              "placeholder": "New York",
+              "placeholder": "Taipei, London, New York...",
               "requiredField": true
             },
             {
-              "fieldLabel": "Theme",
+              "fieldLabel": "Gender",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  { "option": "female" },
+                  { "option": "male" }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Relocation Goal",
               "fieldType": "dropdown",
               "fieldOptions": {
                 "values": [
                   { "option": "career" },
                   { "option": "love" },
                   { "option": "home" },
-                  { "option": "growth" },
-                  { "option": "all" }
+                  { "option": "growth" }
                 ]
               },
               "requiredField": true
             },
             {
               "fieldLabel": "Focus City (Optional Relocation Chart)",
-              "placeholder": "Lisbon",
+              "placeholder": "Lisbon, Tokyo, Zurich...",
               "requiredField": false
+            },
+            {
+              "fieldLabel": "Report Language",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  { "option": "en" },
+                  { "option": "zh-TW" }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Recipient Email",
+              "fieldType": "email",
+              "placeholder": "you@example.com",
+              "requiredField": true
             }
           ]
         },
-        "options": {}
+        "options": {
+          "appendAttribution": false
+        }
       },
       "id": "form-acg-trigger",
       "name": "Nomad Profile Form",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.2,
-      "position": [220, 600]
+      "position": [140, 440]
     },
     {
       "parameters": {
@@ -124,23 +166,68 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ birth_date: $json['Birth Date (YYYY-MM-DD)'], birth_time: $json['Birth Time (HH:MM)'], city: $json['Birth City'], theme: $json['Theme'] || 'career', focus_city: $json['Focus City (Optional Relocation Chart)'] || undefined, include_geojson: false, top_n: 5, lang: 'en' }) }}"
+        "jsonBody": "={{ JSON.stringify({ birth_date: $json['Birth Date (YYYY-MM-DD)'], birth_time: $json['Birth Time (HH:MM)'], city: $json['Birth City'], theme: $json['Relocation Goal'] || 'career', planets: ['Sun', 'Moon', 'Venus', 'Mars', 'Jupiter', 'Saturn'], focus_city: ($json['Focus City (Optional Relocation Chart)'] || '').trim() || undefined, house_system: 'placidus', include_geojson: true, lat_step_deg: 10, orb_km: 450, top_n: 5, lang: 'en' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
       },
       "id": "fetch-acg-ranking",
-      "name": "Fetch Astrocartography & Ranking",
+      "name": "Fetch Astrocartography & GeoJSON",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [440, 600]
+      "position": [440, 360]
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nif (!data || !Array.isArray(data.ranking) || data.ranking.length === 0) {\n  return [{ json: { valid: false, summary: '', ai_prompt: '' } }];\n}\n\nconst lines = [`AstroDial Astrocartography Report (Theme: ${data.meta?.theme || 'all'})`, ''];\nlines.push('Top 5 Recommended Cities:');\ndata.ranking.slice(0, 5).forEach((item, idx) => {\n  const topLine = item.nearest_lines?.[0];\n  const lineLabel = topLine ? `${topLine.planet}-${topLine.angle} (${topLine.distance_km} km)` : 'N/A';\n  lines.push(`${idx + 1}. ${item.city} — Score ${item.score} | Nearest: ${lineLabel}`);\n});\n\nif (data.relocation_chart) {\n  const rc = data.relocation_chart;\n  lines.push('', `Relocation Chart (${rc.focus_city}):`);\n  lines.push(`New ASC: ${rc.angles?.ascendant?.sign} ${rc.angles?.ascendant?.deg} deg | New MC: ${rc.angles?.midheaven?.sign} ${rc.angles?.midheaven?.deg} deg`);\n  const shifts = (rc.house_shifts || []).slice(0, 5).map((s) => `${s.planet}: H${s.from_house}->H${s.to_house}`);\n  if (shifts.length > 0) lines.push(`Key House Shifts: ${shifts.join(', ')}`);\n}\n\nlines.push('', 'Powered by AstroDial (https://astrodial.app)');\nconst summary = lines.join('\\n');\nconst ai_prompt = `Act as an expert astrocartography advisor for remote workers. Turn this verified AstroDial city ranking into an actionable 1-page relocation guide:\\n\\n${summary}`;\n\nreturn [{ json: { valid: true, theme: data.meta?.theme || 'all', top_city: data.ranking[0].city, summary, ai_prompt } }];"
+        "method": "POST",
+        "url": "https://astrodial.p.rapidapi.com/v1/natal/hybrid",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "astrodial.p.rapidapi.com"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ birth_date: $json['Birth Date (YYYY-MM-DD)'], birth_time: $json['Birth Time (HH:MM)'], city: $json['Birth City'], gender: $json['Gender'] || 'female', systems: ['western', 'bazi', 'ziwei'], house_system: 'placidus', detail_level: 'summary', lang: 'en' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
       },
-      "id": "format-acg-brief",
-      "name": "Format Relocation Brief",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [720, 600]
+      "id": "fetch-hybrid-natal",
+      "name": "Fetch Hybrid Natal Chart",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 560]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "merge-astrodial",
+      "name": "Merge AstroDial Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [810, 440]
     },
     {
       "parameters": {
@@ -153,8 +240,18 @@
           },
           "conditions": [
             {
-              "id": "cond-acg-valid",
-              "leftValue": "={{ $json.valid }}",
+              "id": "cond-ranking-exists",
+              "leftValue": "={{ Array.isArray($json.ranking) && $json.ranking.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-natal-exists",
+              "leftValue": "={{ Boolean($json.western || $json.bazi) }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -167,41 +264,415 @@
         },
         "options": {}
       },
-      "id": "check-acg-valid",
-      "name": "Has Valid Ranking?",
+      "id": "check-valid-data",
+      "name": "Has Valid Ephemeris Data?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [960, 600]
+      "position": [1010, 440]
     },
     {
       "parameters": {
-        "sendTo": "you@example.com",
-        "subject": "={{ 'Your AstroDial Astrocartography Top City: ' + $json.top_city }}",
-        "emailType": "text",
-        "message": "={{ $json.summary }}"
+        "errorMessage": "={{ 'AstroDial API returned an error or unrecognized city: ' + ($json.message || $json.error_code || 'Missing ranking/natal payload. Check your X-RapidAPI-Key credential and city spelling.') }}"
+      },
+      "id": "stop-api-error",
+      "name": "Stop on API Error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [1220, 630]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "goal-career",
+                    "leftValue": "={{ $('Nomad Profile Form').first().json['Relocation Goal'] }}",
+                    "rightValue": "career",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Career"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "goal-love",
+                    "leftValue": "={{ $('Nomad Profile Form').first().json['Relocation Goal'] }}",
+                    "rightValue": "love",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Love"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Home & Growth"
+        }
+      },
+      "id": "switch-goal",
+      "name": "Route by Relocation Goal",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [1220, 400]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "strat-career-name",
+              "name": "strategy_label",
+              "value": "Career Acceleration & Executive Visibility",
+              "type": "string"
+            },
+            {
+              "id": "strat-career-planets",
+              "name": "priority_planets",
+              "value": "Sun,Jupiter,Saturn,Mars",
+              "type": "string"
+            },
+            {
+              "id": "strat-career-angles",
+              "name": "priority_angles",
+              "value": "MC,ASC",
+              "type": "string"
+            },
+            {
+              "id": "strat-career-houses",
+              "name": "priority_houses",
+              "value": "10,6,2,1",
+              "type": "string"
+            },
+            {
+              "id": "strat-career-prompt",
+              "name": "system_prompt",
+              "value": "You are an executive astrocartography strategist for founders and remote leaders. Focus on Midheaven (MC) and Ascendant (ASC) planetary lines (Sun, Jupiter, Saturn, Mars), 10th/6th/2nd house relocation shifts, and how the traveler's BaZi Day Master interacts with ambition, leadership visibility, and career momentum. Stay concrete, balanced, and grounded strictly in the provided AstroDial telemetry.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "strategy-career",
+      "name": "Career Strategy & Line Weights",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1450, 290]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "strat-love-name",
+              "name": "strategy_label",
+              "value": "Love, Social Magnetism & Partnership Synergy",
+              "type": "string"
+            },
+            {
+              "id": "strat-love-planets",
+              "name": "priority_planets",
+              "value": "Venus,Moon,Jupiter,Sun",
+              "type": "string"
+            },
+            {
+              "id": "strat-love-angles",
+              "name": "priority_angles",
+              "value": "DSC,ASC,IC",
+              "type": "string"
+            },
+            {
+              "id": "strat-love-houses",
+              "name": "priority_houses",
+              "value": "7,5,11,1",
+              "type": "string"
+            },
+            {
+              "id": "strat-love-prompt",
+              "name": "system_prompt",
+              "value": "You are a relationship & lifestyle astrocartography advisor. Focus on Descendant (DSC) and Ascendant (ASC) Venus/Moon/Jupiter lines, 7th/5th/11th house relocation shifts, social belonging, and emotional harmony alongside the traveler's Western Venus/Moon and BaZi Day Master. Give practical, grounded relocation advice strictly from the supplied AstroDial data.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "strategy-love",
+      "name": "Love & Synergy Strategy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1450, 440]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "strat-home-name",
+              "name": "strategy_label",
+              "value": "Home Sanctuary, Creative Flow & Nomad Growth",
+              "type": "string"
+            },
+            {
+              "id": "strat-home-planets",
+              "name": "priority_planets",
+              "value": "Moon,Jupiter,Venus,Sun",
+              "type": "string"
+            },
+            {
+              "id": "strat-home-angles",
+              "name": "priority_angles",
+              "value": "IC,ASC,MC",
+              "type": "string"
+            },
+            {
+              "id": "strat-home-houses",
+              "name": "priority_houses",
+              "value": "4,9,1,12",
+              "type": "string"
+            },
+            {
+              "id": "strat-home-prompt",
+              "name": "system_prompt",
+              "value": "You are a digital nomad relocation and well-being astrocartography coach. Focus on Imum Coeli (IC) and Ascendant (ASC) Moon/Jupiter/Venus lines, 4th/9th/1st house shifts, nervous-system restoration, creative focus, and sustainable long-term living grounded strictly in the provided AstroDial Western + BaZi telemetry.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "strategy-home",
+      "name": "Home & Growth Strategy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1450, 590]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst form = $('Nomad Profile Form').first().json;\n\nconst goal = form['Relocation Goal'] || 'career';\nconst reportLang = form['Report Language'] || 'en';\nconst recipientEmail = form['Recipient Email'] || '';\nconst birthCity = form['Birth City'] || '';\nconst birthDate = form['Birth Date (YYYY-MM-DD)'] || '';\nconst focusCityInput = (form['Focus City (Optional Relocation Chart)'] || '').trim();\n\nconst priorityPlanets = new Set(String(item.priority_planets || 'Sun,Jupiter,Venus').split(',').map((s) => s.trim()));\nconst priorityAngles = new Set(String(item.priority_angles || 'MC,ASC').split(',').map((s) => s.trim()));\nconst priorityHouses = new Set(String(item.priority_houses || '10,7,4,1').split(',').map((s) => Number(s.trim())));\n\nconst PLANET_COLORS = {\n  Sun: '#f5b041',\n  Moon: '#a3c6e8',\n  Venus: '#e07a9a',\n  Mars: '#d9534f',\n  Jupiter: '#6bbf8b',\n  Saturn: '#9b8ec7'\n};\n\nconst ranking = (item.ranking || []).slice(0, 5);\nconst topCity = ranking[0] || { city: 'Unknown', score: 0, nearest_lines: [] };\n\n// Build a compact GeoJSON FeatureCollection for 1-click interactive viewing on geojson.io\nconst compactFeatures = [];\n\n// 1. Add numbered city markers for Top 3 ranked cities\nranking.slice(0, 3).forEach((c, idx) => {\n  if (typeof c.lng === 'number' && typeof c.lat === 'number') {\n    const nl = (c.nearest_lines || []).slice(0, 2).map((l) => `${l.planet}-${l.angle} (${l.distance_km}km)`).join(', ');\n    compactFeatures.push({\n      type: 'Feature',\n      properties: {\n        title: `#${idx + 1} ${c.city} (Score ${c.score})`,\n        description: nl || 'AstroDial Top City',\n        'marker-color': idx === 0 ? '#c6a86c' : '#5e98b3',\n        'marker-size': idx === 0 ? 'large' : 'medium',\n        'marker-symbol': String(idx + 1)\n      },\n      geometry: { type: 'Point', coordinates: [Number(c.lng.toFixed(2)), Number(c.lat.toFixed(2))] }\n    });\n  }\n});\n\n// 2. Add thinned theme-priority planetary lines (keeps URL fast and well within browser limits)\nconst rawFeatures = item.geojson?.features || [];\nconst thinCoords = (coords) => {\n  if (!Array.isArray(coords) || coords.length <= 2) return coords;\n  const step = Math.max(1, Math.ceil(coords.length / 8));\n  const out = [];\n  for (let i = 0; i < coords.length; i += step) {\n    out.push([Number(coords[i][0].toFixed(1)), Number(coords[i][1].toFixed(1))]);\n  }\n  const last = coords[coords.length - 1];\n  const prev = out[out.length - 1];\n  if (!prev || prev[0] !== Number(last[0].toFixed(1)) || prev[1] !== Number(last[1].toFixed(1))) {\n    out.push([Number(last[0].toFixed(1)), Number(last[1].toFixed(1))]);\n  }\n  return out;\n};\n\nconst matchedLines = rawFeatures\n  .filter((f) => priorityPlanets.has(f.properties?.planet) && priorityAngles.has(f.properties?.angle))\n  .slice(0, 6);\n\nmatchedLines.forEach((f) => {\n  const planet = f.properties.planet;\n  const angle = f.properties.angle;\n  const geom = f.geometry;\n  let compactGeom = null;\n  if (geom?.type === 'LineString') {\n    compactGeom = { type: 'LineString', coordinates: thinCoords(geom.coordinates) };\n  } else if (geom?.type === 'MultiLineString' && Array.isArray(geom.coordinates)) {\n    compactGeom = {\n      type: 'MultiLineString',\n      coordinates: geom.coordinates.slice(0, 2).map((seg) => thinCoords(seg))\n    };\n  }\n  if (compactGeom) {\n    compactFeatures.push({\n      type: 'Feature',\n      properties: {\n        name: `${planet} ${angle}`,\n        stroke: PLANET_COLORS[planet] || '#c6a86c',\n        'stroke-width': 2.5,\n        'stroke-opacity': 0.9\n      },\n      geometry: compactGeom\n    });\n  }\n});\n\nconst compactFc = { type: 'FeatureCollection', features: compactFeatures };\nlet interactiveMapUrl = 'https://geojson.io/#data=data:application/json,' + encodeURIComponent(JSON.stringify(compactFc));\nif (interactiveMapUrl.length > 6500) {\n  // Fallback to city pins + first 3 lines if URL ever grows large\n  const minimalFc = { type: 'FeatureCollection', features: compactFeatures.slice(0, 6) };\n  interactiveMapUrl = 'https://geojson.io/#data=data:application/json,' + encodeURIComponent(JSON.stringify(minimalFc));\n}\n\n// Build structured telemetry brief for the AI Strategist\nconst rankingText = ranking.map((c, idx) => {\n  const linesStr = (c.nearest_lines || []).slice(0, 3).map((l) => `${l.planet}-${l.angle} (${l.distance_km} km)`).join(', ');\n  return `${idx + 1}. ${c.city} — Score: ${c.score} | Lines: ${linesStr || 'None within orb'}`;\n}).join('\\n');\n\nconst rc = item.relocation_chart || null;\nlet relocationText = 'No focus city specified (showing global Top 5 ranking).';\nlet focusAscMc = 'N/A';\nif (rc) {\n  focusAscMc = `ASC ${rc.angles?.ascendant?.sign || ''} ${rc.angles?.ascendant?.deg ?? ''}° · MC ${rc.angles?.midheaven?.sign || ''} ${rc.angles?.midheaven?.deg ?? ''}°`;\n  const highlightedShifts = (rc.house_shifts || []).filter((s) => priorityHouses.has(Number(s.to_house)));\n  const allShifts = (highlightedShifts.length > 0 ? highlightedShifts : (rc.house_shifts || [])).slice(0, 6);\n  const shiftsStr = allShifts.map((s) => `${s.planet}: H${s.from_house} -> H${s.to_house}`).join(', ');\n  const focusLines = (rc.nearest_lines || []).slice(0, 3).map((l) => `${l.planet}-${l.angle} (${l.distance_km} km)`).join(', ');\n  relocationText = `Focus City: ${rc.focus_city} (${rc.house_system || 'placidus'})\\nNew Angles: ${focusAscMc}\\nKey House Shifts: ${shiftsStr || 'Minimal shifts'}\\nNearest Lines: ${focusLines || 'None within orb'}`;\n}\n\nconst bazi = item.bazi || {};\nconst western = item.western || {};\nconst ziwei = item.ziwei || {};\nconst pillars = bazi.pillars ? `${bazi.pillars.year} / ${bazi.pillars.month} / ${bazi.pillars.day} / ${bazi.pillars.hour}` : 'N/A';\nconst dayMaster = bazi.day_master ? `${bazi.day_master.stem} (${bazi.day_master.element})` : 'N/A';\nconst westernSummary = Object.entries(western.planets || {}).slice(0, 5).map(([k, v]) => `${k}: ${v}`).join(' | ');\n\nconst languageInstruction = reportLang === 'zh-TW'\n  ? 'Write the entire relocation guide in clear, natural Traditional Chinese (繁體中文), keeping astrological line codes like Jupiter-MC readable.'\n  : 'Write the entire relocation guide in crisp, executive English.';\n\nconst userPrompt = [\n  `Goal Track: ${item.strategy_label} (${goal})`,\n  languageInstruction,\n  '',\n  '=== VERIFIED ASTRODIAL TOP 5 CITIES ===',\n  rankingText,\n  '',\n  '=== RELOCATION CHART TELEMETRY ===',\n  relocationText,\n  '',\n  '=== HYBRID NATAL BASELINE (WESTERN + BAZI + ZI WEI) ===',\n  `Western Core: ${westernSummary || 'N/A'} | Natal ASC: ${western.asc || 'N/A'}`,\n  `BaZi Pillars: ${pillars} | Day Master: ${dayMaster}`,\n  `Zi Wei: Bureau ${ziwei.bureau || 'N/A'} | Soul ${ziwei.soul || 'N/A'} | Body ${ziwei.body || 'N/A'}`,\n  '',\n  'Deliver a structured 4-section relocation guide (concise, ~350-450 words):',\n  '1) Executive Verdict on #1 City & Top 3 Comparison',\n  '2) Planetary Line Mechanics & Relocation House Shifts',\n  '3) East/West Hybrid Synergy (BaZi Day Master + Western Profile)',\n  '4) Practical 30-Day Test-Trip Action Plan (with 1 caution/tradeoff)'\n].join('\\n');\n\n// Attach Top 3 city pins to the full GeoJSON file too so MapLibre/QGIS users see both lines and cities\nconst fullGeojsonObj = {\n  type: 'FeatureCollection',\n  features: [\n    ...rawFeatures,\n    ...compactFeatures.filter((f) => f.geometry.type === 'Point')\n  ]\n};\n\nreturn [{\n  json: {\n    timestamp_utc: new Date().toISOString(),\n    recipient_email: recipientEmail,\n    birth_city: birthCity,\n    birth_date: birthDate,\n    goal,\n    report_lang: reportLang,\n    strategy_label: item.strategy_label,\n    system_prompt: item.system_prompt,\n    user_prompt: userPrompt,\n    top_city_1: ranking[0]?.city || '',\n    top_score_1: ranking[0]?.score ?? 0,\n    top_city_2: ranking[1]?.city || '',\n    top_city_3: ranking[2]?.city || '',\n    focus_city: rc?.focus_city || focusCityInput || 'None',\n    focus_asc_mc: focusAscMc,\n    ranking,\n    relocation_text: relocationText,\n    bazi_day_master: dayMaster,\n    interactive_map_url: interactiveMapUrl,\n    full_geojson_text: JSON.stringify(fullGeojsonObj, null, 2)\n  }\n}];"
+      },
+      "id": "build-map-context",
+      "name": "Build Interactive Map & Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1710, 440]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.user_prompt }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{ $json.system_prompt }}"
+            }
+          ]
+        }
+      },
+      "id": "llm-strategist",
+      "name": "AI Relocation Strategist",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [1960, 440]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "openai-chat-model",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [1980, 620]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Build Interactive Map & Context').first().json;\nconst aiRaw = $input.first().json.text || $input.first().json.output || 'Relocation analysis generated.';\n\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n\n// Lightweight safe Markdown-to-HTML conversion for headings, bold, and paragraphs\nconst aiHtml = esc(aiRaw)\n  .replace(/^### (.+)$/gm, '<h4 style=\"color:#dfc48b;margin:16px 0 6px;font-size:15px;\">$1</h4>')\n  .replace(/^## (.+)$/gm, '<h3 style=\"color:#dfc48b;margin:18px 0 8px;font-size:16px;\">$1</h3>')\n  .replace(/\\*\\*(.+?)\\*\\*/g, '<strong style=\"color:#ece6da;\">$1</strong>')\n  .replace(/\\n\\n/g, '</p><p style=\"margin:0 0 12px;line-height:1.65;\">')\n  .replace(/\\n/g, '<br/>');\n\nconst rowsHtml = (ctx.ranking || []).map((c, idx) => {\n  const lines = (c.nearest_lines || []).slice(0, 2).map((l) => `${esc(l.planet)}-${esc(l.angle)} (${esc(l.distance_km)} km)`).join(' · ');\n  return `<tr style=\"border-bottom:1px solid #262b36;\">\n    <td style=\"padding:10px 8px;color:#c6a86c;font-weight:700;\">#${idx + 1}</td>\n    <td style=\"padding:10px 8px;color:#ece6da;font-weight:600;\">${esc(c.city)}</td>\n    <td style=\"padding:10px 8px;color:#7ba896;font-family:monospace;\">${esc(c.score)}</td>\n    <td style=\"padding:10px 8px;color:#a49d8f;font-size:12px;\">${lines || '—'}</td>\n  </tr>`;\n}).join('');\n\nconst subject = ctx.report_lang === 'zh-TW'\n  ? `AstroDial 移居占星地圖報告：首選城市 ${ctx.top_city_1}（${ctx.top_score_1}分）`\n  : `Your AstroDial Relocation Map: #1 ${ctx.top_city_1} (Score ${ctx.top_score_1})`;\n\nconst htmlBody = `<!doctype html>\n<html>\n<body style=\"margin:0;padding:24px;background:#0b0d10;color:#ece6da;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;\">\n  <div style=\"max-width:660px;margin:0 auto;background:#12161d;border:1px solid #2b303a;padding:28px;\">\n    <div style=\"font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c6a86c;margin-bottom:6px;\">ASTRODIAL · ASTROCARTOGRAPHY &amp; HYBRID NATAL BRIEF</div>\n    <h1 style=\"margin:0 0 8px;font-size:24px;color:#ece6da;\">#1 Recommended City: ${esc(ctx.top_city_1)}</h1>\n    <p style=\"margin:0 0 18px;font-size:13px;color:#a49d8f;\">Strategy Track: <strong style=\"color:#dfc48b;\">${esc(ctx.strategy_label)}</strong> · BaZi Day Master: ${esc(ctx.bazi_day_master)}</p>\n\n    <div style=\"margin:18px 0 22px;\">\n      <a href=\"${esc(ctx.interactive_map_url)}\" target=\"_blank\" style=\"display:inline-block;background:#c6a86c;color:#0b0d10;text-decoration:none;font-weight:700;padding:12px 20px;font-size:14px;\">Open Interactive World Map (geojson.io) →</a>\n      <span style=\"display:block;margin-top:8px;font-size:12px;color:#a49d8f;\">Plots your theme planetary lines + Top 3 city pins immediately. Full GeoJSON is also attached to this email.</span>\n    </div>\n\n    <table style=\"width:100%;border-collapse:collapse;margin:18px 0;font-size:13px;\">\n      <thead>\n        <tr style=\"border-bottom:1px solid #c6a86c;text-align:left;color:#a49d8f;font-size:11px;text-transform:uppercase;\">\n          <th style=\"padding:8px;\">Rank</th>\n          <th style=\"padding:8px;\">City</th>\n          <th style=\"padding:8px;\">Score</th>\n          <th style=\"padding:8px;\">Nearest Planetary Lines</th>\n        </tr>\n      </thead>\n      <tbody>${rowsHtml}</tbody>\n    </table>\n\n    <div style=\"background:#0b0d10;border-left:3px solid #c6a86c;padding:12px 14px;margin:18px 0;font-size:12px;color:#a49d8f;white-space:pre-line;\">${esc(ctx.relocation_text)}</div>\n\n    <div style=\"margin-top:20px;font-size:14px;color:#d6d0c4;\">\n      <p style=\"margin:0 0 12px;line-height:1.65;\">${aiHtml}</p>\n    </div>\n\n    <hr style=\"border:none;border-top:1px solid #262b36;margin:24px 0 14px;\"/>\n    <div style=\"font-size:12px;color:#706a5f;\">\n      Computed deterministically with zero PII retention by <a href=\"https://astrodial.app\" style=\"color:#c6a86c;\">AstroDial</a> ·\n      <a href=\"https://rapidapi.com/TeamAstroDial/api/astrodial\" style=\"color:#c6a86c;\">RapidAPI</a> ·\n      <a href=\"https://apify.com/astrodial/astrodial-mcp\" style=\"color:#c6a86c;\">Apify MCP</a>\n    </div>\n  </div>\n</body>\n</html>`;\n\nreturn [{\n  json: {\n    ...ctx,\n    email_subject: subject,\n    email_html: htmlBody,\n    ai_brief_markdown: aiRaw\n  }\n}];"
+      },
+      "id": "render-html-report",
+      "name": "Render HTML Relocation Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2370, 440]
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "full_geojson_text",
+        "binaryPropertyName": "data",
+        "options": {
+          "encoding": "utf8",
+          "fileName": "astrodial-acg-map.geojson"
+        }
+      },
+      "id": "export-geojson-file",
+      "name": "Export GeoJSON Attachment",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [2600, 360]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.recipient_email }}",
+        "subject": "={{ $json.email_subject }}",
+        "emailType": "html",
+        "message": "={{ $json.email_html }}",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "data"
+              }
+            ]
+          }
+        }
       },
       "id": "send-acg-email",
       "name": "Send Relocation Report Email",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
-      "position": [1260, 580]
+      "position": [2830, 360]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Relocation Shortlist"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp (UTC)": "={{ $json.timestamp_utc }}",
+            "Goal": "={{ $json.goal }}",
+            "Top City #1": "={{ $json.top_city_1 }}",
+            "Score #1": "={{ $json.top_score_1 }}",
+            "Top City #2": "={{ $json.top_city_2 }}",
+            "Top City #3": "={{ $json.top_city_3 }}",
+            "Focus Relocation Angles": "={{ $json.focus_asc_mc }}",
+            "Interactive Map URL": "={{ $json.interactive_map_url }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-google-sheets",
+      "name": "Log Shortlist to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [2660, 560]
     }
   ],
   "connections": {
     "Nomad Profile Form": {
-      "main": [[{ "node": "Fetch Astrocartography & Ranking", "type": "main", "index": 0 }]]
-    },
-    "Fetch Astrocartography & Ranking": {
-      "main": [[{ "node": "Format Relocation Brief", "type": "main", "index": 0 }]]
-    },
-    "Format Relocation Brief": {
-      "main": [[{ "node": "Has Valid Ranking?", "type": "main", "index": 0 }]]
-    },
-    "Has Valid Ranking?": {
       "main": [
-        [{ "node": "Send Relocation Report Email", "type": "main", "index": 0 }],
-        []
+        [
+          { "node": "Fetch Astrocartography & GeoJSON", "type": "main", "index": 0 },
+          { "node": "Fetch Hybrid Natal Chart", "type": "main", "index": 0 }
+        ]
       ]
+    },
+    "Fetch Astrocartography & GeoJSON": {
+      "main": [[{ "node": "Merge AstroDial Data", "type": "main", "index": 0 }]]
+    },
+    "Fetch Hybrid Natal Chart": {
+      "main": [[{ "node": "Merge AstroDial Data", "type": "main", "index": 1 }]]
+    },
+    "Merge AstroDial Data": {
+      "main": [[{ "node": "Has Valid Ephemeris Data?", "type": "main", "index": 0 }]]
+    },
+    "Has Valid Ephemeris Data?": {
+      "main": [
+        [{ "node": "Route by Relocation Goal", "type": "main", "index": 0 }],
+        [{ "node": "Stop on API Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Route by Relocation Goal": {
+      "main": [
+        [{ "node": "Career Strategy & Line Weights", "type": "main", "index": 0 }],
+        [{ "node": "Love & Synergy Strategy", "type": "main", "index": 0 }],
+        [{ "node": "Home & Growth Strategy", "type": "main", "index": 0 }]
+      ]
+    },
+    "Career Strategy & Line Weights": {
+      "main": [[{ "node": "Build Interactive Map & Context", "type": "main", "index": 0 }]]
+    },
+    "Love & Synergy Strategy": {
+      "main": [[{ "node": "Build Interactive Map & Context", "type": "main", "index": 0 }]]
+    },
+    "Home & Growth Strategy": {
+      "main": [[{ "node": "Build Interactive Map & Context", "type": "main", "index": 0 }]]
+    },
+    "Build Interactive Map & Context": {
+      "main": [[{ "node": "AI Relocation Strategist", "type": "main", "index": 0 }]]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [[{ "node": "AI Relocation Strategist", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "AI Relocation Strategist": {
+      "main": [[{ "node": "Render HTML Relocation Report", "type": "main", "index": 0 }]]
+    },
+    "Render HTML Relocation Report": {
+      "main": [
+        [
+          { "node": "Export GeoJSON Attachment", "type": "main", "index": 0 },
+          { "node": "Log Shortlist to Google Sheets", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Export GeoJSON Attachment": {
+      "main": [[{ "node": "Send Relocation Report Email", "type": "main", "index": 0 }]]
     }
   },
   "active": false,
