@@ -1,0 +1,181 @@
+{
+  "name": "AstroDial — Daily Moon Phase, Void-of-Course Alert & AI Astrologer Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AstroDial — Daily Moon & AI Astrologer Briefing\n\n### What this workflow does\nEvery morning at 07:30, this workflow calls the **AstroDial Daily Moon API (`POST /v1/moon/daily`)** to compute the exact **Moon sign**, **lunar phase & illumination %**, **next sign ingress time**, **today's Void-of-Course (VoC) Moon periods**, **days to next New/Full Moon**, and **current retrograde planets**, then formats a crisp daily briefing (plus an optional AI prompt) and delivers it via **Telegram**.\n\n### Prerequisites & Setup (5 minutes)\n1. **Subscribe to AstroDial on RapidAPI** (Free Basic tier includes 100 calls/month and supports `/v1/moon/daily`):\n   https://rapidapi.com/TeamAstroDial/api/astrodial\n2. **Create an HTTP Header Auth credential** in n8n:\n   - **Name:** `X-RapidAPI-Key`\n   - **Value:** Your RapidAPI key\n   - Select this credential in **Fetch Daily Moon State**.\n3. **Connect Telegram** in **Send Daily Moon Briefing** and set your `chatId` (or swap this node for Slack, Discord, or Gmail).\n\n### Optional Personalization & AI Upgrade\n- Add a `natal` object (`birth_date`, `birth_time`, `city`) to the JSON body to automatically include **which natal house the Moon transits today**.\n- Pass `{{ $json.ai_prompt }}` into an OpenAI / Claude / Gemini node before Telegram to turn the structured astronomical skeleton into a personalized daily journal prompt.\n- **Privacy:** Zero PII is stored by AstroDial.",
+        "height": 420,
+        "width": 600,
+        "color": 5
+      },
+      "id": "note-daily-moon-overview",
+      "name": "Setup & Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [140, 40]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Daily Morning Trigger & API Call\nFires every day at 07:30 and fetches deterministic Moon phase, illumination %, VoC Moon windows, and sky-now retrogrades.",
+        "height": 260,
+        "width": 460,
+        "color": 4
+      },
+      "id": "note-daily-moon-fetch",
+      "name": "Step 1-2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [160, 490]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Format Briefing & Validate Payload\nBuilds a clean Markdown briefing + ready-to-use AI Astrologer prompt, then guards against empty API responses.",
+        "height": 260,
+        "width": 480,
+        "color": 6
+      },
+      "id": "note-daily-moon-format",
+      "name": "Step 3-4 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [660, 490]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Deliver Daily Briefing\nSends the daily Moon & VoC timing message to Telegram (easily swappable to Slack, Discord, or Email).",
+        "height": 260,
+        "width": 320,
+        "color": 3
+      },
+      "id": "note-daily-moon-send",
+      "name": "Step 5 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1180, 490]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "trigger-daily-morning",
+      "name": "Every Day 07:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 590]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://astrodial.p.rapidapi.com/v1/moon/daily",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "astrodial.p.rapidapi.com"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ date: $now.toFormat('yyyy-MM-dd'), time: '08:00', timezone: 'America/New_York', include_sky_now: true, lang: 'en' }) }}"
+      },
+      "id": "fetch-daily-moon",
+      "name": "Fetch Daily Moon State",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 590]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nif (!data || !data.moon || !data.moon.sign) {\n  return [{ json: { valid: false, message: '', ai_prompt: '' } }];\n}\n\nconst m = data.moon;\nconst vocList = (data.voc_periods || []).map((v) => `${v.start} -> ${v.end} (${v.from_sign} to ${v.to_sign})`);\nconst vocText = vocList.length > 0 ? vocList.join('; ') : 'None today';\nconst rxList = data.sky_now && Array.isArray(data.sky_now.retrograde_planets) && data.sky_now.retrograde_planets.length > 0\n  ? data.sky_now.retrograde_planets.join(', ')\n  : 'None';\nconst nextNew = data.next_lunations?.new_moon;\nconst nextFull = data.next_lunations?.full_moon;\nconst personalLine = data.personal_transit\n  ? `\\nPersonal Transit: Moon in Natal House ${data.personal_transit.moon_natal_house} (${data.personal_transit.house_system})`\n  : '';\n\nconst message = [\n  `Daily Moon Briefing (${data.meta.date} | ${data.meta.timezone})`,\n  `Moon: ${m.sign} ${m.deg} deg | ${m.phase} (${m.illumination_pct}% illuminated)`,\n  `Next Ingress: ${m.next_ingress.to_sign} at ${m.next_ingress.at} (in ${m.next_ingress.hours_away}h)`,\n  `Void-of-Course Now: ${m.is_void_of_course ? 'YES - Pause major launches' : 'No'}`,\n  `Today's VoC Windows: ${vocText}`,\n  `Retrograde Planets: ${rxList}`,\n  nextNew ? `Next New Moon: ${nextNew.sign} in ${nextNew.days_away} days (${nextNew.at})` : '',\n  nextFull ? `Next Full Moon: ${nextFull.sign} in ${nextFull.days_away} days (${nextFull.at})` : '',\n  personalLine,\n  'Powered by AstroDial (https://astrodial.app)'\n].filter(Boolean).join('\\n');\n\nconst ai_prompt = `Act as a calm, practical daily astrologer. Based strictly on this verified astronomical data from AstroDial, write a 3-sentence daily focus and 1 journaling question:\\n\\n${message}`;\n\nreturn [{ json: { valid: true, date: data.meta.date, moon_sign: m.sign, phase: m.phase, message, ai_prompt } }];"
+      },
+      "id": "format-daily-moon",
+      "name": "Format Daily Moon Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 590]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-moon-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-moon-valid",
+      "name": "Valid Moon Data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [960, 590]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "send-telegram-briefing",
+      "name": "Send Daily Moon Briefing",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1260, 570]
+    }
+  ],
+  "connections": {
+    "Every Day 07:30": {
+      "main": [[{ "node": "Fetch Daily Moon State", "type": "main", "index": 0 }]]
+    },
+    "Fetch Daily Moon State": {
+      "main": [[{ "node": "Format Daily Moon Briefing", "type": "main", "index": 0 }]]
+    },
+    "Format Daily Moon Briefing": {
+      "main": [[{ "node": "Valid Moon Data?", "type": "main", "index": 0 }]]
+    },
+    "Valid Moon Data?": {
+      "main": [
+        [{ "node": "Send Daily Moon Briefing", "type": "main", "index": 0 }],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

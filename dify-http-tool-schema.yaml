@@ -1,11 +1,33 @@
 openapi: 3.1.0
 info:
-  title: AstroDial Astrology & Electional Calendar API
-  version: 1.0.0
-  description: AI-ready Western + English BaZi + Zi Wei natal charts, noise-filtered synastry + composite chart, transits, and dynamic 90-day VoC Moon & eclipse cosmic calendar.
+  title: AstroDial Astrology, Astrocartography & Electional Calendar API
+  version: 2.0.0
+  description: AI-ready Western (Whole Sign/Solar/Placidus/Alcabitus, Chiron/Lilith/PoF/Vertex, custom orbs) + English BaZi + Zi Wei natal charts, Synastry + 0-100 compatibility score + BaZi match + Composite Chart, Daily Moon, Personal Transits & 12-Month Timeline, Astrocartography (GeoJSON + City Ranking + Relocation Chart), and 90-day Cosmic Calendar (JSON/ICS).
 servers:
   - url: https://astrodial.p.rapidapi.com
 paths:
+  /v1/moon/daily:
+    post:
+      operationId: getDailyMoon
+      summary: Daily Moon sign, phase, illumination %, VoC Moon periods, sky-now retrogrades & optional natal house transit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date]
+              properties:
+                date: { type: string, description: "ISO date YYYY-MM-DD (1900-2100)" }
+                time: { type: string, description: "Optional local time HH:MM (default 12:00)" }
+                timezone: { type: string, default: UTC }
+                include_sky_now: { type: boolean, default: true }
+                natal: { type: object, description: "Optional birth profile for personal natal Moon house transit" }
+                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
+                lang: { type: string, enum: [en, zh-TW], default: en }
+      responses:
+        "200":
+          description: Daily Moon JSON
   /v1/natal/hybrid:
     post:
       operationId: getHybridNatalChart
@@ -19,7 +41,7 @@ paths:
               required: [birth_date]
               properties:
                 birth_date: { type: string, description: "ISO date YYYY-MM-DD (1900-2100)" }
-                birth_time: { type: string, description: "Optional 24h local time HH:MM" }
+                birth_time: { type: string, description: "Optional 24h local time HH:MM (omit for 24h unknown-time sensitivity analysis)" }
                 gender: { type: string, enum: [male, female], default: male }
                 city: { type: string, description: "Built-in global or Greater China city name" }
                 latitude: { type: number }
@@ -28,7 +50,11 @@ paths:
                 systems:
                   type: array
                   items: { type: string, enum: [western, bazi, ziwei] }
-                house_system: { type: string, enum: [whole_sign, solar_sign], default: whole_sign }
+                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
+                extra_bodies:
+                  type: array
+                  items: { type: string, enum: [Chiron, Lilith, PartOfFortune, Vertex] }
+                orbs: { type: object, description: "Optional custom aspect orb overrides (conjunction/sextile/square/trine/opposition/luminary_bonus)" }
                 detail_level: { type: string, enum: [full, summary], default: full }
                 lang: { type: string, enum: [en, zh-TW], default: en }
       responses:
@@ -37,7 +63,7 @@ paths:
   /v1/synastry:
     post:
       operationId: getSynastryReport
-      summary: Noise-filtered dual-chart synastry + optional Composite Chart
+      summary: Noise-filtered dual-chart synastry + optional compatibility score, BaZi match & Composite Chart
       requestBody:
         required: true
         content:
@@ -49,7 +75,14 @@ paths:
                 person_a: { type: object }
                 person_b: { type: object }
                 strict_sign_aspects: { type: boolean, default: true }
+                orb_mode: { type: string, enum: [standard, tight], default: standard }
+                orbs: { type: object }
+                extra_bodies:
+                  type: array
+                  items: { type: string, enum: [Chiron, Lilith, PartOfFortune, Vertex] }
                 include_composite: { type: boolean, default: false }
+                include_score: { type: boolean, default: false }
+                include_bazi_match: { type: boolean, default: false }
                 lang: { type: string, enum: [en, zh-TW], default: en }
       responses:
         "200":
@@ -70,14 +103,44 @@ paths:
                 birth_time: { type: string }
                 city: { type: string }
                 target_date: { type: string }
+                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
+                extra_bodies:
+                  type: array
+                  items: { type: string, enum: [Chiron, Lilith, PartOfFortune, Vertex] }
+                orbs: { type: object }
                 lang: { type: string, enum: [en, zh-TW], default: en }
       responses:
         "200":
           description: Transit forecast JSON
+  /v1/transits/timeline:
+    post:
+      operationId: getTransitTimeline
+      summary: 12-month personal slow-planet transit timeline (retrograde triple passes & house ingresses)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [birth_date, start_date, end_date]
+              properties:
+                birth_date: { type: string }
+                birth_time: { type: string }
+                city: { type: string }
+                start_date: { type: string }
+                end_date: { type: string, description: "Max 366-day window" }
+                timezone: { type: string, default: UTC }
+                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
+                include_mars: { type: boolean, default: false }
+                orb_deg: { type: number, default: 1.5 }
+                lang: { type: string, enum: [en, zh-TW], default: en }
+      responses:
+        "200":
+          description: Personal transit timeline JSON
   /v1/calendar:
     post:
       operationId: getCosmicCalendar
-      summary: Dynamic electional cosmic calendar (VoC Moon, eclipses, ritual windows, 12-sign impacts)
+      summary: Dynamic electional cosmic calendar (VoC Moon, eclipses, ritual windows, 12-sign impacts; JSON or ICS)
       requestBody:
         required: true
         content:
@@ -92,7 +155,32 @@ paths:
                 include_voc: { type: boolean, default: true }
                 include_eclipses: { type: boolean, default: true }
                 include_sign_impacts: { type: boolean, default: true }
+                format: { type: string, enum: [json, ics], default: json }
                 lang: { type: string, enum: [en, zh-TW], default: en }
       responses:
         "200":
-          description: Electional cosmic calendar JSON
+          description: Electional cosmic calendar JSON or RFC 5545 ICS
+  /v1/astrocartography:
+    post:
+      operationId: getAstrocartography
+      summary: Astrocartography GeoJSON planetary lines, themed city distance ranking & Relocation Chart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [birth_date]
+              properties:
+                birth_date: { type: string }
+                birth_time: { type: string }
+                city: { type: string }
+                theme: { type: string, enum: [love, career, home, growth, all], default: all }
+                include_geojson: { type: boolean, default: true }
+                top_n: { type: integer, default: 10 }
+                focus_city: { type: string }
+                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
+                lang: { type: string, enum: [en, zh-TW], default: en }
+      responses:
+        "200":
+          description: Astrocartography GeoJSON, city ranking & optional Relocation Chart JSON

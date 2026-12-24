@@ -1,0 +1,212 @@
+{
+  "name": "AstroDial — AI Digital Nomad Astrocartography & Relocation Finder Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AstroDial — AI Digital Nomad Astrocartography & Relocation Finder\n\n### What this workflow does\nTakes a traveler's birth data, life theme (`career`, `love`, `home`, `growth`, or `all`), and optional target city, then calls **AstroDial Astrocartography API (`POST /v1/astrocartography`)** to compute:\n1. **Top 5 global cities** ranked by shortest spherical distance (km) to theme-aligned planetary lines (MC/IC/ASC/DSC).\n2. **Relocation Chart** for the chosen focus city showing shifted Ascendant, Midheaven, and natal house changes.\n3. Ready-to-send **AI Relocation Brief** & formatted summary for Telegram, Slack, Email, or Notion.\n\n### Prerequisites & Setup (5 minutes)\n1. **Subscribe to AstroDial on RapidAPI** (Ultra / Mega tier unlocks `/v1/astrocartography`):\n   https://rapidapi.com/TeamAstroDial/api/astrodial\n2. **Create an HTTP Header Auth credential** in n8n:\n   - **Name:** `X-RapidAPI-Key`\n   - **Value:** Your RapidAPI key\n   - Select this credential in **Fetch Astrocartography & Ranking**.\n3. **Trigger via the built-in n8n Form** (or swap for Webhook / AI Agent tool trigger) and customize the final delivery node.\n\n### Privacy & Token Optimization\n- Sets `include_geojson: false` by default to keep LLM token usage tiny; set `include_geojson: true` if you want to pass the FeatureCollection to MapLibre (`acg-maplibre-demo.html`).\n- **Privacy:** Zero PII is stored by AstroDial.",
+        "height": 430,
+        "width": 620,
+        "color": 5
+      },
+      "id": "note-acg-overview",
+      "name": "Setup & Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [140, 40]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Capture Birth Data & Life Theme\nCollects birth date, time, city, relocation theme (`career`/`love`/`home`/`growth`), and optional focus city.",
+        "height": 260,
+        "width": 460,
+        "color": 4
+      },
+      "id": "note-acg-input",
+      "name": "Step 1-2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [160, 500]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Rank Top Nomad Cities & Guard Errors\nFormats the top 5 ranked cities (distance in km + nearest planetary lines) and Relocation Chart house shifts.",
+        "height": 260,
+        "width": 480,
+        "color": 6
+      },
+      "id": "note-acg-format",
+      "name": "Step 3-4 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [660, 500]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Deliver Relocation Report\nSends the city ranking and relocation brief by Email (or connect an OpenAI/Claude node for narrative synthesis).",
+        "height": 260,
+        "width": 320,
+        "color": 3
+      },
+      "id": "note-acg-output",
+      "name": "Step 5 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1180, 500]
+    },
+    {
+      "parameters": {
+        "formTitle": "AstroDial — Digital Nomad Astrocartography Finder",
+        "formDescription": "Enter your birth details to rank the best global cities for your chosen theme.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Birth Date (YYYY-MM-DD)",
+              "placeholder": "1990-08-15",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Birth Time (HH:MM)",
+              "placeholder": "14:30",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Birth City",
+              "placeholder": "New York",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Theme",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  { "option": "career" },
+                  { "option": "love" },
+                  { "option": "home" },
+                  { "option": "growth" },
+                  { "option": "all" }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Focus City (Optional Relocation Chart)",
+              "placeholder": "Lisbon",
+              "requiredField": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "form-acg-trigger",
+      "name": "Nomad Profile Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [220, 600]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://astrodial.p.rapidapi.com/v1/astrocartography",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "astrodial.p.rapidapi.com"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ birth_date: $json['Birth Date (YYYY-MM-DD)'], birth_time: $json['Birth Time (HH:MM)'], city: $json['Birth City'], theme: $json['Theme'] || 'career', focus_city: $json['Focus City (Optional Relocation Chart)'] || undefined, include_geojson: false, top_n: 5, lang: 'en' }) }}"
+      },
+      "id": "fetch-acg-ranking",
+      "name": "Fetch Astrocartography & Ranking",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 600]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nif (!data || !Array.isArray(data.ranking) || data.ranking.length === 0) {\n  return [{ json: { valid: false, summary: '', ai_prompt: '' } }];\n}\n\nconst lines = [`AstroDial Astrocartography Report (Theme: ${data.meta?.theme || 'all'})`, ''];\nlines.push('Top 5 Recommended Cities:');\ndata.ranking.slice(0, 5).forEach((item, idx) => {\n  const topLine = item.nearest_lines?.[0];\n  const lineLabel = topLine ? `${topLine.planet}-${topLine.angle} (${topLine.distance_km} km)` : 'N/A';\n  lines.push(`${idx + 1}. ${item.city} — Score ${item.score} | Nearest: ${lineLabel}`);\n});\n\nif (data.relocation_chart) {\n  const rc = data.relocation_chart;\n  lines.push('', `Relocation Chart (${rc.focus_city}):`);\n  lines.push(`New ASC: ${rc.angles?.ascendant?.sign} ${rc.angles?.ascendant?.deg} deg | New MC: ${rc.angles?.midheaven?.sign} ${rc.angles?.midheaven?.deg} deg`);\n  const shifts = (rc.house_shifts || []).slice(0, 5).map((s) => `${s.planet}: H${s.from_house}->H${s.to_house}`);\n  if (shifts.length > 0) lines.push(`Key House Shifts: ${shifts.join(', ')}`);\n}\n\nlines.push('', 'Powered by AstroDial (https://astrodial.app)');\nconst summary = lines.join('\\n');\nconst ai_prompt = `Act as an expert astrocartography advisor for remote workers. Turn this verified AstroDial city ranking into an actionable 1-page relocation guide:\\n\\n${summary}`;\n\nreturn [{ json: { valid: true, theme: data.meta?.theme || 'all', top_city: data.ranking[0].city, summary, ai_prompt } }];"
+      },
+      "id": "format-acg-brief",
+      "name": "Format Relocation Brief",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 600]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-acg-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-acg-valid",
+      "name": "Has Valid Ranking?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [960, 600]
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "={{ 'Your AstroDial Astrocartography Top City: ' + $json.top_city }}",
+        "emailType": "text",
+        "message": "={{ $json.summary }}"
+      },
+      "id": "send-acg-email",
+      "name": "Send Relocation Report Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1260, 580]
+    }
+  ],
+  "connections": {
+    "Nomad Profile Form": {
+      "main": [[{ "node": "Fetch Astrocartography & Ranking", "type": "main", "index": 0 }]]
+    },
+    "Fetch Astrocartography & Ranking": {
+      "main": [[{ "node": "Format Relocation Brief", "type": "main", "index": 0 }]]
+    },
+    "Format Relocation Brief": {
+      "main": [[{ "node": "Has Valid Ranking?", "type": "main", "index": 0 }]]
+    },
+    "Has Valid Ranking?": {
+      "main": [
+        [{ "node": "Send Relocation Report Email", "type": "main", "index": 0 }],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
