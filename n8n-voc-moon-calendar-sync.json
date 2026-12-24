@@ -3,6 +3,58 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## AstroDial — Electional Moon & Retrograde Calendar Sync\n\n### What this workflow does\nEvery Monday at 08:00, this workflow fetches the upcoming 7-day electional cosmic calendar from the **AstroDial API**, extracts **Void-of-Course (VoC) Moon intervals**, **VoC-free New Moon Ritual Windows**, and **Planetary Retrograde/Direct Stations**, and creates timed events directly in **Google Calendar**.\n\n### Prerequisites & Setup (5 minutes)\n1. **Subscribe to AstroDial on RapidAPI** (Free Basic tier includes 100 calls/month; this workflow uses ~4 calls/month):\n   https://rapidapi.com/TeamAstroDial/api/astrodial\n2. **Create an HTTP Header Auth credential** in n8n:\n   - **Name:** `X-RapidAPI-Key`\n   - **Value:** Your RapidAPI key\n   - Select this credential in **Fetch VoC Moon & Ritual Windows**.\n3. **Connect Google Calendar** in **Create Google Calendar Event** and select your target calendar (default: `primary`).\n\n### Behavior, Customization & Limitations\n- Queries a non-overlapping **7-day window** aligned with the weekly Monday schedule to prevent duplicate calendar events.\n- Planetary stations are scheduled as 30-minute markers so Google Calendar displays them cleanly.\n- Adjust `timezone` (default `America/New_York`) in the HTTP Request JSON body to match your local calendar.\n- **Privacy:** Zero PII is sent or stored.",
+        "height": 390,
+        "width": 580,
+        "color": 5
+      },
+      "id": "note-voc-overview",
+      "name": "Setup & Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [140, 40]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Weekly Trigger & API Call\nRuns every Monday at 08:00 and requests the next 7 days of VoC Moon periods, eclipses, ritual windows, and stations.",
+        "height": 260,
+        "width": 460,
+        "color": 4
+      },
+      "id": "note-voc-fetch",
+      "name": "Step 1-2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [160, 460]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Parse & Guard Empty Weeks\nParses VoC Moon intervals, VoC-free New Moon windows, and 30-min planetary station markers, then filters out invalid items.",
+        "height": 260,
+        "width": 480,
+        "color": 6
+      },
+      "id": "note-voc-parse",
+      "name": "Step 3-4 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [660, 460]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Sync to Google Calendar\nCreates each astrological timing window in your selected Google Calendar.",
+        "height": 260,
+        "width": 320,
+        "color": 3
+      },
+      "id": "note-voc-sync",
+      "name": "Step 5 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1180, 460]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
@@ -17,44 +69,97 @@
       "name": "Every Monday 08:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [240, 300]
+      "position": [220, 560]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://astrodial.p.rapidapi.com/v1/calendar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "X-RapidAPI-Key",
-              "value": "={{ $env.RAPIDAPI_KEY }}"
-            },
-            {
               "name": "X-RapidAPI-Host",
               "value": "astrodial.p.rapidapi.com"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ start_date: $now.toFormat('yyyy-MM-dd'), end_date: $now.plus({ days: 14 }).toFormat('yyyy-MM-dd'), timezone: 'America/New_York', include_voc: true, include_eclipses: true, include_sign_impacts: false, lang: 'en' }) }}"
+        "jsonBody": "={{ JSON.stringify({ start_date: $now.toFormat('yyyy-MM-dd'), end_date: $now.plus({ days: 7 }).toFormat('yyyy-MM-dd'), timezone: 'America/New_York', include_voc: true, include_eclipses: true, include_sign_impacts: false, lang: 'en' }) }}"
       },
       "id": "fetch-voc-calendar",
       "name": "Fetch VoC Moon & Ritual Windows",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [480, 300]
+      "position": [440, 560]
     },
     {
       "parameters": {
-        "jsCode": "const cal = $input.first().json;\nconst events = [];\n\nfor (const line of cal.voc_moon || []) {\n  const m = /^(\\S+)\\.\\.(\\S+)\\s+(\\S+)(?:\\s+\\((.+)\\))?$/.exec(line);\n  if (!m) continue;\n  const [, start, endRaw, shift, last] = m;\n  const endIso = endRaw.length === 5 ? `${start.slice(0, 11)}${endRaw}` : endRaw;\n  events.push({\n    summary: `Void-of-Course Moon (${shift})`,\n    start,\n    end: endIso,\n    description: `Last major aspect: ${last || 'None'}. Avoid signing major contracts or launching critical initiatives during VoC.`\n  });\n}\n\nfor (const rw of cal.moon_ritual_windows || []) {\n  for (const [start, end] of rw.voc_free || []) {\n    events.push({\n      summary: `New Moon in ${rw.sign} — VoC-Free Ritual Window`,\n      start,\n      end,\n      description: `New Moon peak at ${rw.new_moon}. This window excludes all Void-of-Course Moon intervals.`\n    });\n  }\n}\n\nfor (const st of cal.stations || []) {\n  events.push({\n    summary: `${st.planet} stations ${st.event} (${st.sign} ${st.deg} deg)`,\n    start: st.at,\n    end: st.at,\n    description: `Planetary station detected dynamically by AstroDial.`\n  });\n}\n\nreturn events.map((e) => ({ json: e }));"
+        "jsCode": "const cal = $input.first().json;\nconst events = [];\n\nconst addMinutesIso = (isoStr, mins) => {\n  const d = new Date(isoStr);\n  if (Number.isNaN(d.getTime())) return isoStr;\n  return new Date(d.getTime() + mins * 60000).toISOString();\n};\n\nfor (const line of cal.voc_moon || []) {\n  const m = /^(\\S+)\\.\\.(\\S+)\\s+(\\S+)(?:\\s+\\((.+)\\))?$/.exec(line);\n  if (!m) continue;\n  const [, start, endRaw, shift, last] = m;\n  const endIso = endRaw.length === 5 ? `${start.slice(0, 11)}${endRaw}:00${start.slice(19)}` : endRaw;\n  events.push({\n    summary: `Void-of-Course Moon (${shift})`,\n    start,\n    end: endIso,\n    description: `Last major aspect: ${last || 'None'}. Avoid signing major contracts or launching critical initiatives during Void-of-Course Moon.`\n  });\n}\n\nfor (const rw of cal.moon_ritual_windows || []) {\n  for (const [start, end] of rw.voc_free || []) {\n    events.push({\n      summary: `New Moon in ${rw.sign} — VoC-Free Ritual Window`,\n      start,\n      end,\n      description: `New Moon peak at ${rw.new_moon}. This window excludes all Void-of-Course Moon intervals.`\n    });\n  }\n}\n\nfor (const st of cal.stations || []) {\n  events.push({\n    summary: `${st.planet} stations ${st.event} (${st.sign} ${st.deg} deg)`,\n    start: st.at,\n    end: addMinutesIso(st.at, 30),\n    description: `Planetary station detected dynamically by AstroDial API.`\n  });\n}\n\nreturn events.map((e) => ({ json: e }));"
       },
       "id": "format-gcal-events",
       "name": "Format Calendar Events",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [720, 300]
+      "position": [720, 560]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-event-summary",
+              "leftValue": "={{ $json.summary }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-has-events",
+      "name": "Has Valid Event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [960, 560]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "primary"
+        },
+        "start": "={{ $json.start }}",
+        "end": "={{ $json.end }}",
+        "additionalFields": {
+          "description": "={{ $json.description }}",
+          "summary": "={{ $json.summary }}"
+        }
+      },
+      "id": "create-gcal-event",
+      "name": "Create Google Calendar Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.2,
+      "position": [1260, 540]
     }
   ],
   "connections": {
@@ -63,8 +168,20 @@
     },
     "Fetch VoC Moon & Ritual Windows": {
       "main": [[{ "node": "Format Calendar Events", "type": "main", "index": 0 }]]
+    },
+    "Format Calendar Events": {
+      "main": [[{ "node": "Has Valid Event?", "type": "main", "index": 0 }]]
+    },
+    "Has Valid Event?": {
+      "main": [
+        [{ "node": "Create Google Calendar Event", "type": "main", "index": 0 }],
+        []
+      ]
     }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" }
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
 }

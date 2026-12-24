@@ -3,6 +3,58 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## AstroDial — Weekly 12-Sign Astrology Digest\n\n### What this workflow does\nEvery Sunday at 09:00, this workflow fetches a 7-day astronomical & electional cosmic calendar from the **AstroDial API**, splits planetary house impacts into 12 zodiac signs (Aries–Pisces), compiles a clean HTML newsletter digest, and sends it via **Gmail**.\n\n### Prerequisites & Setup (5 minutes)\n1. **Subscribe to AstroDial on RapidAPI** (Free Basic tier includes 100 calls/month; this workflow uses ~4 calls/month):\n   https://rapidapi.com/TeamAstroDial/api/astrodial\n2. **Create an HTTP Header Auth credential** in n8n:\n   - **Name:** `X-RapidAPI-Key`\n   - **Value:** Your RapidAPI key\n   - Select this credential in **Fetch Weekly Cosmic Calendar**.\n3. **Connect Gmail** in **Send Weekly Digest via Gmail** and replace `you@example.com` with your recipient email.\n\n### Customization & Limitations\n- Change `timezone` (default `America/New_York`) or `lang` (`en` or `zh-TW`) in the HTTP Request JSON body.\n- Swap Gmail for Slack, Notion, or an LLM node after **Split into 12 Zodiac Signs** to generate per-sign social posts.\n- **Privacy:** Zero PII is sent or stored — this workflow queries public astronomical ephemeris data only.",
+        "height": 380,
+        "width": 560,
+        "color": 5
+      },
+      "id": "note-overview",
+      "name": "Setup & Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [140, 40]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Trigger & Fetch\nRuns every Sunday at 09:00 and requests the next 7 days of lunations, stations, eclipses, and 12-sign house impacts.",
+        "height": 260,
+        "width": 460,
+        "color": 4
+      },
+      "id": "note-step-fetch",
+      "name": "Step 1-2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [160, 460]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Validate, Split & Compile\nVerifies the API payload, splits events into 12 structured zodiac items (reusable for AI/social nodes), then compiles a single weekly HTML digest.",
+        "height": 260,
+        "width": 700,
+        "color": 6
+      },
+      "id": "note-step-transform",
+      "name": "Step 3-5 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [660, 460]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Deliver Digest\nSends the compiled HTML digest via Gmail. Update the `To` address before activating.",
+        "height": 260,
+        "width": 320,
+        "color": 3
+      },
+      "id": "note-step-deliver",
+      "name": "Step 6 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1400, 460]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
@@ -17,22 +69,24 @@
       "name": "Every Sunday 09:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [240, 300]
+      "position": [220, 560]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://astrodial.p.rapidapi.com/v1/calendar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "X-RapidAPI-Key",
-              "value": "={{ $env.RAPIDAPI_KEY }}"
-            },
-            {
               "name": "X-RapidAPI-Host",
               "value": "astrodial.p.rapidapi.com"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -44,17 +98,71 @@
       "name": "Fetch Weekly Cosmic Calendar",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [480, 300]
+      "position": [440, 560]
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nconst impacts = data.sign_house_impacts || {};\nreturn Object.entries(impacts).map(([sign, events]) => ({\n  json: {\n    sign,\n    week: `${data.meta.start_date} to ${data.meta.end_date}`,\n    house_impacts: events,\n    lunations: data.lunations,\n    stations: data.stations,\n    eclipses: data.eclipses || []\n  }\n}));"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-sign-impacts",
+              "leftValue": "={{ $json.sign_house_impacts }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-calendar-data",
+      "name": "Has Valid Calendar Data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [700, 560]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst impacts = data.sign_house_impacts || {};\nconst weekRange = `${data.meta?.start_date || ''} to ${data.meta?.end_date || ''}`;\n\nreturn Object.entries(impacts).map(([sign, events]) => ({\n  json: {\n    sign,\n    week: weekRange,\n    house_impacts: Array.isArray(events) ? events : [],\n    lunations: data.lunations || [],\n    stations: data.stations || [],\n    eclipses: data.eclipses || []\n  }\n}));"
       },
       "id": "split-12-signs",
       "name": "Split into 12 Zodiac Signs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [720, 300]
+      "position": [940, 540]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map((i) => i.json);\nif (items.length === 0) return [];\n\nconst week = items[0].week;\nconst lunations = items[0].lunations || [];\nconst stations = items[0].stations || [];\nconst eclipses = items[0].eclipses || [];\n\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst highlights = [];\nfor (const l of lunations) highlights.push(`<li><strong>${esc(l.phase || l.type || 'Lunation')}</strong> in ${esc(l.sign)} (${esc(l.at)})</li>`);\nfor (const st of stations) highlights.push(`<li><strong>${esc(st.planet)}</strong> stations ${esc(st.event)} at ${esc(st.sign)} ${esc(st.deg)}&deg; (${esc(st.at)})</li>`);\nfor (const ec of eclipses) highlights.push(`<li><strong>${esc(ec.type || 'Eclipse')}</strong> in ${esc(ec.sign)} (${esc(ec.at)})</li>`);\n\nconst signSections = items.map((item) => {\n  const list = item.house_impacts.length\n    ? `<ul>${item.house_impacts.map((e) => `<li>${esc(typeof e === 'string' ? e : JSON.stringify(e))}</li>`).join('')}</ul>`\n    : '<p>Steady week with no major ingress or lunation house shifts.</p>';\n  return `<h3>${esc(item.sign)}</h3>${list}`;\n}).join('\\n');\n\nconst htmlBody = `<h2>Weekly Cosmic Digest (${esc(week)})</h2>\n${highlights.length ? `<h3>Key Sky Highlights</h3><ul>${highlights.join('')}</ul>` : ''}\n<h3>12-Sign House Impacts</h3>\n${signSections}\n<hr/><p style=\"font-size:12px;color:#666;\">Powered by AstroDial API</p>`;\n\nreturn [{\n  json: {\n    week,\n    subject: `Weekly 12-Sign Astrology Digest (${week})`,\n    html_body: htmlBody,\n    sign_count: items.length\n  }\n}];"
+      },
+      "id": "compile-weekly-digest",
+      "name": "Compile Weekly Digest Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1180, 540]
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html_body }}",
+        "options": {}
+      },
+      "id": "send-weekly-gmail",
+      "name": "Send Weekly Digest via Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1480, 540]
     }
   ],
   "connections": {
@@ -62,7 +170,19 @@
       "main": [[{ "node": "Fetch Weekly Cosmic Calendar", "type": "main", "index": 0 }]]
     },
     "Fetch Weekly Cosmic Calendar": {
-      "main": [[{ "node": "Split into 12 Zodiac Signs", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Has Valid Calendar Data?", "type": "main", "index": 0 }]]
+    },
+    "Has Valid Calendar Data?": {
+      "main": [
+        [{ "node": "Split into 12 Zodiac Signs", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Split into 12 Zodiac Signs": {
+      "main": [[{ "node": "Compile Weekly Digest Email", "type": "main", "index": 0 }]]
+    },
+    "Compile Weekly Digest Email": {
+      "main": [[{ "node": "Send Weekly Digest via Gmail", "type": "main", "index": 0 }]]
     }
   },
   "active": false,
