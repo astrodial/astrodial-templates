@@ -133,7 +133,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nconst impacts = data.sign_house_impacts || {};\nconst weekRange = `${data.meta?.start_date || ''} to ${data.meta?.end_date || ''}`;\n\nreturn Object.entries(impacts).map(([sign, events]) => ({\n  json: {\n    sign,\n    week: weekRange,\n    house_impacts: Array.isArray(events) ? events : [],\n    lunations: data.lunations || [],\n    stations: data.stations || [],\n    eclipses: data.eclipses || []\n  }\n}));"
+        "jsCode": "const data = $input.first().json;\nconst impacts = data.sign_house_impacts || {};\nconst weekRange = `${data.meta?.start_date || ''} to ${data.meta?.end_date || ''}`;\n\nreturn Object.entries(impacts).map(([sign, events]) => {\n  const parsedEvents = Array.isArray(events)\n    ? events\n    : typeof events === 'string' && events.trim().length > 0\n      ? events.split(',').map((s) => s.trim()).filter(Boolean)\n      : [];\n  return {\n    json: {\n      sign,\n      week: weekRange,\n      house_impacts: parsedEvents,\n      lunations: data.lunations || [],\n      stations: data.stations || [],\n      eclipses: data.eclipses || []\n    }\n  };\n});"
       },
       "id": "split-12-signs",
       "name": "Split into 12 Zodiac Signs",
