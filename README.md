@@ -14,6 +14,7 @@ Ready-to-import MIT templates to connect **AstroDial** (Remote MCP on Apify Stor
 - **For REST API (n8n / Dify / Make)**: Subscribe on RapidAPI Hub (Free Basic tier includes 100 calls/month), set `RAPIDAPI_KEY`, and import the workflow JSON or YAML schema.
 - **For Remote MCP (Claude / Cursor / Windsurf)**: Copy your Apify Standby Actor URL and Apify token into `claude-desktop-config.json`.
 
-## License
+## Privacy & License
 
-MIT — Need a self-hosted commercial source license? Contact `astrodial.hq@gmail.com` or open an inquiry via [GitHub Issues](https://github.com/astrodial/astrodial-templates/issues).
+- **Privacy Policy**: Zero PII retention — see [PRIVACY.md](./PRIVACY.md).
+- **License**: MIT — Need a self-hosted commercial source license? Contact `astrodial.hq@gmail.com` or open an inquiry via [GitHub Issues](https://github.com/astrodial/astrodial-templates/issues).
