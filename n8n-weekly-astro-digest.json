@@ -1,57 +1,117 @@
 {
-  "name": "AstroDial — Weekly 12-Sign Astrology Digest Generator",
+  "name": "AstroDial — Weekly Astrology Digest with Theme Routing, Personal Transits & Slack/Email Delivery",
   "nodes": [
     {
       "parameters": {
-        "content": "## AstroDial — Weekly 12-Sign Astrology Digest\n\n### What this workflow does\nEvery Sunday at 09:00, this workflow fetches a 7-day astronomical & electional cosmic calendar from the **AstroDial API**, splits planetary house impacts into 12 zodiac signs (Aries–Pisces), compiles a clean HTML newsletter digest, and sends it via **Gmail**.\n\n### Prerequisites & Setup (5 minutes)\n1. **Subscribe to AstroDial on RapidAPI** (Free Basic tier includes 100 calls/month; this workflow uses ~4 calls/month):\n   https://rapidapi.com/TeamAstroDial/api/astrodial\n2. **Create an HTTP Header Auth credential** in n8n:\n   - **Name:** `X-RapidAPI-Key`\n   - **Value:** Your RapidAPI key\n   - Select this credential in **Fetch Weekly Cosmic Calendar**.\n3. **Connect Gmail** in **Send Weekly Digest via Gmail** and replace `you@example.com` with your recipient email.\n\n### Customization & Limitations\n- Change `timezone` (default `America/New_York`) or `lang` (`en` or `zh-TW`) in the HTTP Request JSON body.\n- Swap Gmail for Slack, Notion, or an LLM node after **Split into 12 Zodiac Signs** to generate per-sign social posts.\n- **Privacy:** Zero PII is sent or stored — this workflow queries public astronomical ephemeris data only.",
-        "height": 380,
-        "width": 560,
+        "content": "## AstroDial — Weekly Astrology Digest (decision-driven edition)\n\nEvery Sunday 09:00 this workflow builds a **personalized** weekly digest, not a raw data dump:\nit fetches the 7-day cosmic calendar, today's Moon state, and (optionally) your personal\ntransits **in parallel**, scores and filters events by your focus signs, theme and severity\nthreshold, skips weeks it already sent, optionally adds an LLM summary, then routes the\nresult to **Email, Slack, or both**.\n\n### Setup (5 minutes)\n1. **AstroDial API key** — subscribe on RapidAPI (Basic $0 = 100 calls/month; this workflow\n   uses ~9-13 calls/month): https://rapidapi.com/TeamAstroDial/api/astrodial\n   Create an **HTTP Header Auth** credential named `X-RapidAPI-Key` with your key and select\n   it in the three **Fetch …** nodes. *Free-key alternative:* get a key at\n   https://astrodial.app/free-key/ , change the three URLs to `https://api.astrodial.app/v1/…`,\n   remove the `X-RapidAPI-Host` header, and name the credential header `X-Api-Key` instead.\n2. **Edit `User Preferences`** — focus signs, theme (`career`/`love`/`wellness`/`general`),\n   language, timezone, delivery channel, recipient email and/or Slack channel ID.\n3. **Connect Gmail and/or Slack** (only the channel(s) you selected) and set `alert_email`\n   for failure notifications.\n4. Optional: enable **personal transits** (needs birth date/city; flagship endpoint —\n   RapidAPI Pro+ or free-key trial 10/month), the **AI summary** (needs an OpenAI credential),\n   or the disabled **Google Sheets** audit log.\n5. Set your workflow timezone (Settings) and activate.\n\n### Behaviour guarantees\n- HTTP calls retry 3x; a failed **calendar** call aborts with a failure email, while failed\n  **Moon/transits** calls degrade gracefully and are flagged inside the digest.\n- Duplicate sends for the same week + preferences are suppressed via workflow static data\n  (production executions only; set `force_resend` to override).\n- No birth data leaves your n8n instance except in the transits API call you opted into.",
+        "height": 560,
+        "width": 1560,
         "color": 5
       },
-      "id": "note-overview",
+      "id": "setup-overview-01",
       "name": "Setup & Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [140, 40]
+      "position": [
+        160,
+        -320
+      ]
     },
     {
       "parameters": {
-        "content": "### 1. Trigger & Fetch\nRuns every Sunday at 09:00 and requests the next 7 days of lunations, stations, eclipses, and 12-sign house impacts.",
-        "height": 260,
-        "width": 460,
+        "content": "### 1 · Preferences & Request Plan\nOne **User Preferences** node drives everything. **Prepare Weekly Plan** validates/normalizes it (sign names, theme, channel, dates, dedupe key) so downstream nodes never guess.",
+        "height": 200,
+        "width": 760,
         "color": 4
       },
-      "id": "note-step-fetch",
-      "name": "Step 1-2 Note",
+      "id": "stage-1-note-02",
+      "name": "Stage 1 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [160, 460]
+      "position": [
+        160,
+        300
+      ]
     },
     {
       "parameters": {
-        "content": "### 2. Validate, Split & Compile\nVerifies the API payload, splits events into 12 structured zodiac items (reusable for AI/social nodes), then compiles a single weekly HTML digest.",
-        "height": 260,
-        "width": 700,
+        "content": "### 2 · Parallel Fetch with Graceful Degradation\nCalendar (core) + Daily Moon + optional Personal Transits run in parallel. Calendar failure = abort + alert. Moon/transits failure = placeholder item, digest still sends with a ⚠ note. The **Transits Skipped** placeholder exists so the Merge barrier never waits forever when transits are off.",
+        "height": 220,
+        "width": 900,
+        "color": 4
+      },
+      "id": "stage-2-note-03",
+      "name": "Stage 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3 · Score, Filter & Branch\n**Score & Filter** ranks eclipses (100) > stations (80) > lunations (70) > ritual windows (60) > ingresses (50) > aspects (40) > VoC (30), drops events below `min_event_score`, keeps only your focus signs, and flags critical / quiet weeks for branching.",
+        "height": 200,
+        "width": 900,
         "color": 6
       },
-      "id": "note-step-transform",
-      "name": "Step 3-5 Note",
+      "id": "stage-3-note-04",
+      "name": "Stage 3 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [660, 460]
+      "position": [
+        1860,
+        300
+      ]
     },
     {
       "parameters": {
-        "content": "### 3. Deliver Digest\nSends the compiled HTML digest via Gmail. Update the `To` address before activating.",
-        "height": 260,
-        "width": 320,
-        "color": 3
+        "content": "### 4 · Dedupe → Optional AI → Theme Routing\nStatic-data dedupe stops double-sends. The LLM summary branch is **off by default** (`enable_ai_summary`) and only needs an OpenAI credential when enabled. The theme Switch applies different focus houses, planets and tone per life area.",
+        "height": 200,
+        "width": 1560,
+        "color": 6
       },
-      "id": "note-step-deliver",
-      "name": "Step 6 Note",
+      "id": "stage-4-note-05",
+      "name": "Stage 4 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1400, 460]
+      "position": [
+        2820,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5 · Compile & Route by Channel\nOne compile step renders both HTML email and Slack mrkdwn. The channel Switch sends to Email, Slack, or both (fallback: Email). **Mark Week as Sent** writes dedupe state only after delivery; the Sheets log is an optional, disabled-by-default audit trail.",
+        "height": 220,
+        "width": 1240,
+        "color": 3
+      },
+      "id": "stage-5-note-06",
+      "name": "Stage 5 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4820,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Failure handling\nCalendar HTTP errors and invalid payloads land here: you get one alert email with the error detail instead of a silent missing digest. Moon/transits errors do **not** come here — they degrade inside the digest.",
+        "height": 180,
+        "width": 760,
+        "color": 2
+      },
+      "id": "failure-note-07",
+      "name": "Failure Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2060,
+        1080
+      ]
     },
     {
       "parameters": {
@@ -59,17 +119,145 @@
           "interval": [
             {
               "field": "weeks",
-              "triggerAtDay": [0],
+              "triggerAtDay": [
+                0
+              ],
               "triggerAtHour": 9
             }
           ]
         }
       },
-      "id": "schedule-weekly",
+      "id": "every-sunday-09-00-08",
       "name": "Every Sunday 09:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 560]
+      "position": [
+        200,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "user-preferences-focus-signs-09",
+              "name": "focus_signs",
+              "value": "Leo,Scorpio",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-theme-10",
+              "name": "theme",
+              "value": "career",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-lang-11",
+              "name": "lang",
+              "value": "en",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-timezone-12",
+              "name": "timezone",
+              "value": "America/New_York",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-delivery-channel-13",
+              "name": "delivery_channel",
+              "value": "email",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-recipient-email-14",
+              "name": "recipient_email",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-slack-channel-id-15",
+              "name": "slack_channel_id",
+              "value": "YOUR_SLACK_CHANNEL_ID",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-alert-email-16",
+              "name": "alert_email",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-include-personal-transits-17",
+              "name": "include_personal_transits",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-birth-date-18",
+              "name": "birth_date",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-birth-time-19",
+              "name": "birth_time",
+              "value": "12:00",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-birth-city-20",
+              "name": "birth_city",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-enable-ai-summary-21",
+              "name": "enable_ai_summary",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-min-event-score-22",
+              "name": "min_event_score",
+              "value": 40,
+              "type": "number"
+            },
+            {
+              "id": "user-preferences-force-resend-23",
+              "name": "force_resend",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "user-preferences-24",
+      "name": "User Preferences",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate + normalize preferences once, so every downstream node can trust the plan.\nconst p = $input.first().json;\nconst SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];\nconst THEMES = ['career','love','wellness','general'];\nconst CHANNELS = ['email','slack','both'];\n\nlet focusSigns = String(p.focus_signs || 'all').split(',').map((s) => s.trim()).filter(Boolean)\n  .map((s) => SIGNS.find((x) => x.toLowerCase() === s.toLowerCase()) || s);\nif (focusSigns.length === 1 && focusSigns[0].toLowerCase() === 'all') focusSigns = [...SIGNS];\nfocusSigns = focusSigns.filter((s) => SIGNS.includes(s));\nif (focusSigns.length === 0) focusSigns = [...SIGNS];\n\nconst theme = THEMES.includes(String(p.theme || '').toLowerCase()) ? String(p.theme).toLowerCase() : 'general';\nconst channel = CHANNELS.includes(String(p.delivery_channel || '').toLowerCase())\n  ? String(p.delivery_channel).toLowerCase() : 'email';\nconst lang = String(p.lang || 'en');\nconst timezone = String(p.timezone || 'UTC');\n\n// Week window: today (Sunday on schedule) through +6 days, in the workflow timezone.\nconst start = $now.startOf('day');\nconst startDate = start.toFormat('yyyy-MM-dd');\nconst endDate = start.plus({ days: 6 }).toFormat('yyyy-MM-dd');\n\nconst transitsEnabled = Boolean(p.include_personal_transits && p.birth_date && p.birth_city);\n\nreturn [{ json: {\n  ...p,\n  focus_signs_list: focusSigns,\n  theme, delivery_channel: channel, lang, timezone,\n  start_date: startDate, end_date: endDate,\n  week_label: `${startDate} to ${endDate}`,\n  // Dedupe identity: same week + same audience definition = same digest.\n  dedupe_key: [startDate, focusSigns.join('+'), theme, lang, channel].join('|'),\n  transits_enabled: transitsEnabled,\n  min_event_score: Number(p.min_event_score ?? 40),\n  enable_ai_summary: Boolean(p.enable_ai_summary),\n  force_resend: Boolean(p.force_resend),\n}}];\n"
+      },
+      "id": "prepare-weekly-plan-25",
+      "name": "Prepare Weekly Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        640
+      ]
     },
     {
       "parameters": {
@@ -92,31 +280,104 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ start_date: $now.toFormat('yyyy-MM-dd'), end_date: $now.plus({ days: 6 }).toFormat('yyyy-MM-dd'), timezone: 'America/New_York', include_voc: true, include_eclipses: true, include_sign_impacts: true, lang: 'en' }) }}"
+        "jsonBody": "={{ JSON.stringify({ start_date: $('Prepare Weekly Plan').first().json.start_date, end_date: $('Prepare Weekly Plan').first().json.end_date, timezone: $('Prepare Weekly Plan').first().json.timezone, include_voc: true, include_eclipses: true, include_sign_impacts: true, lang: $('Prepare Weekly Plan').first().json.lang }) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
       },
-      "id": "fetch-cosmic-calendar",
-      "name": "Fetch Weekly Cosmic Calendar",
+      "id": "fetch-cosmic-calendar-26",
+      "name": "Fetch Cosmic Calendar",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [440, 560]
+      "position": [
+        960,
+        420
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "AstroDial RapidAPI (X-RapidAPI-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "notes": "Retries 3x (5s apart) on failure; final failure goes to the error output (bottom)."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://astrodial.p.rapidapi.com/v1/moon/daily",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "astrodial.p.rapidapi.com"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ date: $('Prepare Weekly Plan').first().json.start_date, time: '09:00', timezone: $('Prepare Weekly Plan').first().json.timezone, include_sky_now: true, lang: $('Prepare Weekly Plan').first().json.lang }) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "fetch-daily-moon-27",
+      "name": "Fetch Daily Moon",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        640
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "AstroDial RapidAPI (X-RapidAPI-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "notes": "Retries 3x (5s apart) on failure; final failure goes to the error output (bottom)."
     },
     {
       "parameters": {
         "conditions": {
           "options": {
-            "caseSensitive": true,
+            "caseSensitive": false,
             "leftValue": "",
-            "typeValidation": "strict",
+            "typeValidation": "loose",
             "version": 2
           },
           "conditions": [
             {
-              "id": "cond-sign-impacts",
-              "leftValue": "={{ $json.sign_house_impacts }}",
-              "rightValue": "",
+              "id": "personal-transits-enabled-cond-28",
+              "leftValue": "={{ $('Prepare Weekly Plan').first().json.transits_enabled }}",
+              "rightValue": true,
               "operator": {
-                "type": "object",
-                "operation": "exists",
+                "type": "boolean",
+                "operation": "true",
                 "singleValue": true
               }
             }
@@ -125,68 +386,1481 @@
         },
         "options": {}
       },
-      "id": "check-calendar-data",
+      "id": "personal-transits-enabled-29",
+      "name": "Personal Transits Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://astrodial.p.rapidapi.com/v1/transits",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "astrodial.p.rapidapi.com"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ birth_date: $('Prepare Weekly Plan').first().json.birth_date, birth_time: $('Prepare Weekly Plan').first().json.birth_time || '12:00', city: $('Prepare Weekly Plan').first().json.birth_city, target_date: $('Prepare Weekly Plan').first().json.start_date, target_timezone: $('Prepare Weekly Plan').first().json.timezone, house_system: 'whole_sign', max_transits: 8, lang: $('Prepare Weekly Plan').first().json.lang }) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "fetch-personal-transits-30",
+      "name": "Fetch Personal Transits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        800
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "AstroDial RapidAPI (X-RapidAPI-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "notes": "Retries 3x (5s apart) on failure; final failure goes to the error output (bottom)."
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "transits-skipped-placeholder-transits-skipped-31",
+              "name": "transits_skipped",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "transits-skipped-placeholder-degraded-note-32",
+              "name": "degraded_note",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "transits-skipped-placeholder-33",
+      "name": "Transits Skipped Placeholder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "moon-unavailable-degraded-moon-unavailable-34",
+              "name": "moon_unavailable",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "moon-unavailable-degraded-degraded-note-35",
+              "name": "degraded_note",
+              "value": "Daily Moon snapshot unavailable this week (API error after retries).",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "moon-unavailable-degraded-36",
+      "name": "Moon Unavailable (Degraded)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "transits-unavailable-degraded-transits-unavailable-37",
+              "name": "transits_unavailable",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "transits-unavailable-degraded-degraded-note-38",
+              "name": "degraded_note",
+              "value": "Personal transits unavailable this week (API error after retries).",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "transits-unavailable-degraded-39",
+      "name": "Transits Unavailable (Degraded)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1440,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3,
+        "options": {}
+      },
+      "id": "merge-parallel-results-40",
+      "name": "Merge Parallel Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1680,
+        640
+      ],
+      "notes": "Barrier: waits for calendar + moon + transits/placeholder, then appends them as 3 items."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Identify the three parallel payloads by shape, score every event, and apply\n// the user's focus-sign / severity filters. This is the digest's decision core.\nconst plan = $('Prepare Weekly Plan').first().json;\nconst items = $input.all().map((i) => i.json);\nconst calendar = items.find((i) => i && (i.sign_house_impacts || i.stations || i.lunations)) || null;\nconst moonData = items.find((i) => i && i.moon && i.moon.sign) || null;\nconst transitsData = items.find((i) => i && Array.isArray(i.top_transits)) || null;\nconst degradedNotes = items.map((i) => i && i.degraded_note).filter(Boolean);\n\nif (!calendar || !calendar.sign_house_impacts) {\n  return [{ json: { ...plan, valid: false,\n    error_detail: 'Cosmic calendar payload missing sign_house_impacts: ' + JSON.stringify(calendar).slice(0, 500) } }];\n}\n\nconst events = [];\nconst push = (score, kind, label, at, sign) => events.push({ score, kind, label, at: at || '', sign: sign || '' });\nfor (const ec of calendar.eclipses || []) push(100, 'eclipse', `${ec.kind || ''} ${ec.type || 'Eclipse'} in ${ec.sign}`, ec.at, ec.sign);\nfor (const st of calendar.stations || []) push(80, 'station', `${st.planet} stations ${st.event} (${st.sign} ${st.deg}°)`, st.at, st.sign);\nfor (const lun of calendar.lunations || []) push(70, 'lunation', `${lun.type} in ${lun.sign} (${lun.deg}°)`, lun.at, lun.sign);\nfor (const rw of calendar.moon_ritual_windows || []) {\n  const seg = (rw.voc_free || [])[0];\n  if (seg) push(60, 'ritual_window', `VoC-free New Moon ritual window in ${rw.sign} (${seg[0]} → ${seg[1]})`, seg[0], rw.sign);\n}\nfor (const ing of calendar.ingresses || []) push(50, 'ingress', `Ingress: ${ing}`, String(ing).slice(0, 16), '');\nfor (const asp of calendar.mundane_aspects || []) push(40, 'aspect', `Aspect: ${asp}`, String(asp).slice(0, 16), '');\nfor (const voc of calendar.voc_moon || []) push(30, 'voc', `Void-of-Course Moon ${voc}`, String(voc).slice(0, 16), '');\n\nconst ranked = events\n  .filter((e) => e.score >= plan.min_event_score)\n  .sort((a, b) => b.score - a.score || String(a.at).localeCompare(String(b.at)));\nconst hasCritical = ranked.some((e) => e.score >= 80);\n\n// Focus-sign house impacts only (sign keys are localized when lang != en; fall back to all).\nconst impacts = calendar.sign_house_impacts || {};\nlet focusImpacts = plan.focus_signs_list\n  .filter((s) => Object.prototype.hasOwnProperty.call(impacts, s))\n  .map((sign) => ({ sign, impacts: String(impacts[sign] || '').split(',').map((x) => x.trim()).filter(Boolean) }));\nif (focusImpacts.length === 0) {\n  focusImpacts = Object.entries(impacts).map(([sign, v]) => ({\n    sign, impacts: String(v || '').split(',').map((x) => x.trim()).filter(Boolean) }));\n}\n\nconst moon = moonData ? {\n  sign: moonData.moon.sign, deg: moonData.moon.deg, phase: moonData.moon.phase,\n  illumination_pct: moonData.moon.illumination_pct,\n  is_void_of_course: Boolean(moonData.moon.is_void_of_course),\n  next_ingress: moonData.moon.next_ingress || null,\n  retrograde_planets: moonData.sky_now?.retrograde_planets || [],\n  voc_periods: moonData.voc_periods || [],\n} : null;\n\nconst transits = transitsData ? {\n  top_transits: (transitsData.top_transits || []).slice(0, 5),\n  outer_planet_houses: transitsData.outer_planet_houses || [],\n  retrograde_planets: transitsData.target?.retrograde_planets || [],\n} : null;\n\nreturn [{ json: {\n  ...plan, valid: true,\n  ranked_events: ranked,\n  event_count: ranked.length,\n  has_critical: hasCritical,\n  is_quiet_week: ranked.length === 0,\n  focus_impacts: focusImpacts,\n  moon, transits,\n  degraded_notes: degradedNotes,\n  subject_prefix: '',\n  alert_level: hasCritical ? 'critical' : (ranked.length ? 'standard' : 'quiet'),\n}}];\n"
+      },
+      "id": "score-filter-weekly-events-41",
+      "name": "Score & Filter Weekly Events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-valid-calendar-data-cond-42",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "has-valid-calendar-data-43",
       "name": "Has Valid Calendar Data?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [700, 560]
+      "position": [
+        2160,
+        640
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nconst impacts = data.sign_house_impacts || {};\nconst weekRange = `${data.meta?.start_date || ''} to ${data.meta?.end_date || ''}`;\n\nreturn Object.entries(impacts).map(([sign, events]) => {\n  const parsedEvents = Array.isArray(events)\n    ? events\n    : typeof events === 'string' && events.trim().length > 0\n      ? events.split(',').map((s) => s.trim()).filter(Boolean)\n      : [];\n  return {\n    json: {\n      sign,\n      week: weekRange,\n      house_impacts: parsedEvents,\n      lunations: data.lunations || [],\n      stations: data.stations || [],\n      eclipses: data.eclipses || []\n    }\n  };\n});"
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "critical-event-this-week-cond-44",
+              "leftValue": "={{ $json.has_critical }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "id": "split-12-signs",
-      "name": "Split into 12 Zodiac Signs",
+      "id": "critical-event-this-week-45",
+      "name": "Critical Event This Week?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "flag-critical-week-subject-prefix-46",
+              "name": "subject_prefix",
+              "value": "⚠ Critical sky week — ",
+              "type": "string"
+            },
+            {
+              "id": "flag-critical-week-alert-level-47",
+              "name": "alert_level",
+              "value": "critical",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "flag-critical-week-48",
+      "name": "Flag Critical Week",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2640,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Dedupe via workflow static data (persists across production executions only;\n// manual test runs do not write state, so re-testing never blocks the real send).\nconst item = $input.first().json;\nconst store = $getWorkflowStaticData('global');\nstore.sentWeeks = store.sentWeeks || {};\nconst alreadySent = Boolean(store.sentWeeks[item.dedupe_key]) && !item.force_resend;\nreturn [{ json: { ...item, already_sent: alreadySent,\n  previously_sent_at: store.sentWeeks[item.dedupe_key]?.sent_at || null } }];\n"
+      },
+      "id": "check-duplicate-send-49",
+      "name": "Check Duplicate Send",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [940, 540]
+      "position": [
+        2880,
+        640
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all().map((i) => i.json);\nif (items.length === 0) return [];\n\nconst week = items[0].week;\nconst lunations = items[0].lunations || [];\nconst stations = items[0].stations || [];\nconst eclipses = items[0].eclipses || [];\n\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst highlights = [];\nfor (const l of lunations) highlights.push(`<li><strong>${esc(l.phase || l.type || 'Lunation')}</strong> in ${esc(l.sign)} (${esc(l.at)})</li>`);\nfor (const st of stations) highlights.push(`<li><strong>${esc(st.planet)}</strong> stations ${esc(st.event)} at ${esc(st.sign)} ${esc(st.deg)}&deg; (${esc(st.at)})</li>`);\nfor (const ec of eclipses) highlights.push(`<li><strong>${esc(ec.type || 'Eclipse')}</strong> in ${esc(ec.sign)} (${esc(ec.at)})</li>`);\n\nconst signSections = items.map((item) => {\n  const list = item.house_impacts.length\n    ? `<ul>${item.house_impacts.map((e) => `<li>${esc(typeof e === 'string' ? e : JSON.stringify(e))}</li>`).join('')}</ul>`\n    : '<p>Steady week with no major ingress or lunation house shifts.</p>';\n  return `<h3>${esc(item.sign)}</h3>${list}`;\n}).join('\\n');\n\nconst htmlBody = `<h2>Weekly Cosmic Digest (${esc(week)})</h2>\n${highlights.length ? `<h3>Key Sky Highlights</h3><ul>${highlights.join('')}</ul>` : ''}\n<h3>12-Sign House Impacts</h3>\n${signSections}\n<hr/><p style=\"font-size:12px;color:#666;\">Powered by AstroDial API</p>`;\n\nreturn [{\n  json: {\n    week,\n    subject: `Weekly 12-Sign Astrology Digest (${week})`,\n    html_body: htmlBody,\n    sign_count: items.length\n  }\n}];"
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "already-sent-this-week-cond-50",
+              "leftValue": "={{ $json.already_sent }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "id": "compile-weekly-digest",
-      "name": "Compile Weekly Digest Email",
+      "id": "already-sent-this-week-51",
+      "name": "Already Sent This Week?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3120,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ai-summary-enabled-cond-52",
+              "leftValue": "={{ $json.enable_ai_summary }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-summary-enabled-53",
+      "name": "AI Summary Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst lines = d.ranked_events.slice(0, 8).map((e) => `- [${e.kind}] ${e.label} (${e.at})`).join('\\n') || '- Quiet week, no major events.';\nconst signLines = d.focus_impacts.map((f) => `- ${f.sign}: ${f.impacts.join('; ') || 'no major house shifts'}`).join('\\n');\nreturn [{ json: { ...d,\n  ai_system_prompt: 'You are a concise, practical astrologer. Use ONLY the verified AstroDial data provided; never invent dates, signs or aspects. No medical, financial or legal advice.',\n  ai_user_prompt: [\n    `Write a weekly astrology summary in language \"${d.lang}\" for theme \"${d.theme}\", focus signs ${d.focus_signs_list.join(', ')}.`,\n    'Structure: 2-sentence overview, then one practical action per focus sign, then one caution.',\n    '', 'Ranked sky events:', lines, '', 'Focus-sign house impacts:', signLines,\n    d.moon ? `\\nMoon now: ${d.moon.sign}, ${d.moon.phase}, ${d.moon.illumination_pct}% illuminated.` : '',\n    d.transits ? `\\nTop personal transits: ${d.transits.top_transits.map((t) => `${t.transit} ${t.aspect} natal ${t.natal} (${t.phase}, orb ${t.orb})`).join('; ')}` : '',\n  ].filter(Boolean).join('\\n'),\n} }];\n"
+      },
+      "id": "build-ai-summary-prompt-54",
+      "name": "Build AI Summary Prompt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1180, 540]
+      "position": [
+        3600,
+        480
+      ]
     },
     {
       "parameters": {
-        "sendTo": "you@example.com",
+        "promptType": "define",
+        "text": "={{ $json.ai_user_prompt }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{ $json.ai_system_prompt }}"
+            }
+          ]
+        }
+      },
+      "id": "ai-weekly-summary-55",
+      "name": "AI Weekly Summary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        3860,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "openai-chat-model-optional-56",
+      "name": "OpenAI Chat Model (Optional)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        3860,
+        680
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "OpenAI account (optional, replace me)"
+        }
+      },
+      "notes": "Only used when the AI summary preference is enabled (default: off)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Build AI Summary Prompt').first().json;\nconst aiText = $input.first().json.text || $input.first().json.output || '';\nreturn [{ json: { ...base, ai_summary: String(aiText).trim() } }];\n"
+      },
+      "id": "attach-ai-summary-57",
+      "name": "Attach AI Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4120,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "skip-ai-summary-ai-summary-58",
+              "name": "ai_summary",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "skip-ai-summary-59",
+      "name": "Skip AI Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3600,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-theme-career-60",
+                    "leftValue": "={{ $json.theme }}",
+                    "rightValue": "career",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Career"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-theme-love-61",
+                    "leftValue": "={{ $json.theme }}",
+                    "rightValue": "love",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Love"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-theme-wellness-62",
+                    "leftValue": "={{ $json.theme }}",
+                    "rightValue": "wellness",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Wellness"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "General"
+        }
+      },
+      "id": "route-by-theme-63",
+      "name": "Route by Theme",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        4380,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "career-theme-profile-theme-label-64",
+              "name": "theme_label",
+              "value": "Career & Visibility",
+              "type": "string"
+            },
+            {
+              "id": "career-theme-profile-theme-houses-65",
+              "name": "theme_houses",
+              "value": "10,6,2,1",
+              "type": "string"
+            },
+            {
+              "id": "career-theme-profile-theme-planets-66",
+              "name": "theme_planets",
+              "value": "Sun,Jupiter,Saturn,Mars",
+              "type": "string"
+            },
+            {
+              "id": "career-theme-profile-theme-cta-67",
+              "name": "theme_cta",
+              "value": "Prioritize launches, negotiations and visible work on non-VoC days; use station weeks to review contracts before signing.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "career-theme-profile-68",
+      "name": "Career Theme Profile",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4620,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "love-theme-profile-theme-label-69",
+              "name": "theme_label",
+              "value": "Love & Partnership",
+              "type": "string"
+            },
+            {
+              "id": "love-theme-profile-theme-houses-70",
+              "name": "theme_houses",
+              "value": "7,5,11,1",
+              "type": "string"
+            },
+            {
+              "id": "love-theme-profile-theme-planets-71",
+              "name": "theme_planets",
+              "value": "Venus,Moon,Jupiter,Sun",
+              "type": "string"
+            },
+            {
+              "id": "love-theme-profile-theme-cta-72",
+              "name": "theme_cta",
+              "value": "Schedule important conversations outside Void-of-Course windows; lunations in partnership houses favour explicit agreements over assumptions.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "love-theme-profile-73",
+      "name": "Love Theme Profile",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4620,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wellness-theme-profile-theme-label-74",
+              "name": "theme_label",
+              "value": "Wellness & Rhythm",
+              "type": "string"
+            },
+            {
+              "id": "wellness-theme-profile-theme-houses-75",
+              "name": "theme_houses",
+              "value": "6,1,4,12",
+              "type": "string"
+            },
+            {
+              "id": "wellness-theme-profile-theme-planets-76",
+              "name": "theme_planets",
+              "value": "Moon,Sun,Venus,Saturn",
+              "type": "string"
+            },
+            {
+              "id": "wellness-theme-profile-theme-cta-77",
+              "name": "theme_cta",
+              "value": "Match effort to the Moon phase: build during waxing weeks, review and rest around VoC periods and Full Moons.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wellness-theme-profile-78",
+      "name": "Wellness Theme Profile",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4620,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "general-theme-profile-theme-label-79",
+              "name": "theme_label",
+              "value": "General Outlook",
+              "type": "string"
+            },
+            {
+              "id": "general-theme-profile-theme-houses-80",
+              "name": "theme_houses",
+              "value": "1,10,7,4",
+              "type": "string"
+            },
+            {
+              "id": "general-theme-profile-theme-planets-81",
+              "name": "theme_planets",
+              "value": "Sun,Moon,Jupiter,Venus",
+              "type": "string"
+            },
+            {
+              "id": "general-theme-profile-theme-cta-82",
+              "name": "theme_cta",
+              "value": "Use the ranked events as your week map: act on ingress/lunation days, keep VoC windows for routine work.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "general-theme-profile-83",
+      "name": "General Theme Profile",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4620,
+        840
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Render both channels from the same scored data so Email and Slack never diverge.\nconst d = $input.first().json;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst themeHouses = new Set(String(d.theme_houses || '').split(',').map((x) => x.trim()));\nconst markHouse = (impact) => {\n  const m = /^(?:H|House\\s*)(\\d{1,2})\\b/i.exec(impact) || /^(\\d{1,2})\\s*:/.exec(impact);\n  return m && themeHouses.has(m[1]) ? `⭐ ${impact}` : impact;\n};\n\nconst subject = `${d.subject_prefix || ''}Weekly Astrology Digest · ${d.theme_label || 'General'} · ${d.week_label}`;\nconst eventLines = d.ranked_events.slice(0, 10)\n  .map((e) => `[${e.kind} · score ${e.score}] ${e.label}${e.at ? ` — ${e.at}` : ''}`);\nconst signBlocks = d.focus_impacts.map((f) => ({\n  sign: f.sign,\n  lines: f.impacts.length ? f.impacts.map(markHouse) : ['Steady week — no major ingress or lunation house shifts.'],\n}));\nconst moonLine = d.moon\n  ? `Moon in ${d.moon.sign} ${d.moon.deg}° · ${d.moon.phase} (${d.moon.illumination_pct}% illuminated)` +\n    `${d.moon.is_void_of_course ? ' · Void-of-Course NOW — pause major launches' : ''}` +\n    `${d.moon.next_ingress ? ` · next ingress ${d.moon.next_ingress.to_sign} at ${d.moon.next_ingress.at}` : ''}` +\n    `${d.moon.retrograde_planets.length ? ` · retrograde: ${d.moon.retrograde_planets.join(', ')}` : ''}`\n  : '';\nconst transitLines = d.transits\n  ? d.transits.top_transits.map((t) => `${t.transit} ${t.aspect} natal ${t.natal} (${t.phase}, orb ${t.orb}°)`)\n  : [];\n\nconst html = [\n  `<h2>${esc(subject)}</h2>`,\n  d.is_quiet_week ? '<p><strong>Quiet sky week.</strong> No events passed your severity threshold — a good week for steady, routine work.</p>' : '',\n  d.ai_summary ? `<h3>AI Summary</h3><p>${esc(d.ai_summary).replace(/\\n/g, '<br/>')}</p>` : '',\n  eventLines.length ? `<h3>Ranked Sky Events</h3><ul>${eventLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '',\n  moonLine ? `<h3>Moon Snapshot</h3><p>${esc(moonLine)}</p>` : '',\n  transitLines.length ? `<h3>Your Top Personal Transits</h3><ul>${transitLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '',\n  `<h3>Focus Signs (${esc(d.focus_signs_list.join(', '))}) — ⭐ = ${esc(d.theme_label || '')} house</h3>`,\n  ...signBlocks.map((b) => `<h4>${esc(b.sign)}</h4><ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`),\n  `<h3>Theme Focus: ${esc(d.theme_label || '')}</h3><p>${esc(d.theme_cta || '')}</p>`,\n  ...(d.degraded_notes || []).map((n) => `<p style=\"color:#b45309;\">⚠ ${esc(n)}</p>`),\n  '<hr/><p style=\"font-size:12px;color:#666;\">Powered by AstroDial API · https://astrodial.app</p>',\n].filter(Boolean).join('\\n');\n\nconst slackText = [\n  `*${subject}*`,\n  d.is_quiet_week ? '_Quiet sky week — no events passed your severity threshold._' : '',\n  d.ai_summary ? `*AI Summary*\\n${d.ai_summary}` : '',\n  eventLines.length ? `*Ranked Sky Events*\\n${eventLines.map((l) => `• ${l}`).join('\\n')}` : '',\n  moonLine ? `*Moon Snapshot*\\n${moonLine}` : '',\n  transitLines.length ? `*Your Top Personal Transits*\\n${transitLines.map((l) => `• ${l}`).join('\\n')}` : '',\n  `*Focus Signs* (⭐ = ${d.theme_label || ''} house)\\n` +\n    signBlocks.map((b) => `*${b.sign}*: ${b.lines.join('; ')}`).join('\\n'),\n  `*Theme Focus: ${d.theme_label || ''}*\\n${d.theme_cta || ''}`,\n  ...(d.degraded_notes || []).map((n) => `⚠ ${n}`),\n  '_Powered by AstroDial API_',\n].filter(Boolean).join('\\n\\n');\n\nreturn [{ json: { ...d, subject, html_body: html, slack_text: slackText } }];\n"
+      },
+      "id": "compile-email-slack-digest-84",
+      "name": "Compile Email + Slack Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4880,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-delivery-channel-email-85",
+                    "leftValue": "={{ $json.delivery_channel }}",
+                    "rightValue": "email",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Email"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-delivery-channel-slack-86",
+                    "leftValue": "={{ $json.delivery_channel }}",
+                    "rightValue": "slack",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Slack"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-delivery-channel-both-87",
+                    "leftValue": "={{ $json.delivery_channel }}",
+                    "rightValue": "both",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Both"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Email (fallback)"
+        }
+      },
+      "id": "route-by-delivery-channel-88",
+      "name": "Route by Delivery Channel",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        5120,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.recipient_email }}",
         "subject": "={{ $json.subject }}",
+        "emailType": "html",
         "message": "={{ $json.html_body }}",
         "options": {}
       },
-      "id": "send-weekly-gmail",
-      "name": "Send Weekly Digest via Gmail",
+      "id": "send-digest-via-gmail-89",
+      "name": "Send Digest via Gmail",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
-      "position": [1480, 540]
+      "position": [
+        5360,
+        480
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account (replace me)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.slack_channel_id }}"
+        },
+        "text": "={{ $json.slack_text }}",
+        "otherOptions": {}
+      },
+      "id": "send-digest-via-slack-90",
+      "name": "Send Digest via Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        5360,
+        700
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Slack account (replace me)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Persist dedupe state only after a delivery node succeeded. In \"both\" mode this\n// runs once per channel with the same key — the write is idempotent.\nconst d = $input.first().json;\nconst store = $getWorkflowStaticData('global');\nstore.sentWeeks = store.sentWeeks || {};\nstore.sentWeeks[d.dedupe_key] = { sent_at: new Date().toISOString(), channel: d.delivery_channel,\n  alert_level: d.alert_level, event_count: d.event_count };\n// Prune to the most recent 26 entries so static data stays small.\nconst keys = Object.keys(store.sentWeeks).sort();\nwhile (keys.length > 26) delete store.sentWeeks[keys.shift()];\nreturn [{ json: { dedupe_key: d.dedupe_key, week_label: d.week_label, theme: d.theme,\n  channel: d.delivery_channel, alert_level: d.alert_level, event_count: d.event_count,\n  sent_at: store.sentWeeks[d.dedupe_key].sent_at } }];\n"
+      },
+      "id": "mark-week-as-sent-91",
+      "name": "Mark Week as Sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5600,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Weekly Digest Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Sent At (UTC)": "={{ $json.sent_at }}",
+            "Week": "={{ $json.week_label }}",
+            "Theme": "={{ $json.theme }}",
+            "Channel": "={{ $json.channel }}",
+            "Alert Level": "={{ $json.alert_level }}",
+            "Event Count": "={{ $json.event_count }}",
+            "Dedupe Key": "={{ $json.dedupe_key }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-digest-to-google-sheets-optional-92",
+      "name": "Log Digest to Google Sheets (Optional)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        5840,
+        640
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account (replace me)"
+        }
+      },
+      "disabled": true,
+      "notes": "OPTIONAL audit log, disabled by default. Enable after setting your Sheet ID and column headers."
+    },
+    {
+      "parameters": {
+        "jsCode": "// One alert shape for HTTP error-output items and invalid-payload items.\nconst prefs = $('User Preferences').first().json;\nconst item = $input.first().json || {};\nconst detail = item.error_detail || item.error?.message || item.message ||\n  JSON.stringify(item).slice(0, 800);\nreturn [{ json: {\n  alert_email: prefs.alert_email || prefs.recipient_email,\n  subject: '⚠ AstroDial Weekly Digest failed — action needed',\n  html_body: `<h3>Weekly Astrology Digest failed</h3>\n<p>The cosmic calendar could not be fetched or validated after retries, so no digest was sent this week.</p>\n<p><strong>Detail:</strong> ${String(detail).replace(/</g, '&lt;')}</p>\n<p>Check your AstroDial credential / RapidAPI quota, then re-run the workflow manually.\nSet <code>force_resend</code> in User Preferences if a digest was already marked as sent.</p>`,\n} }];\n"
+      },
+      "id": "build-failure-alert-93",
+      "name": "Build Failure Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        920
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.alert_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html_body }}",
+        "options": {}
+      },
+      "id": "send-failure-alert-via-gmail-94",
+      "name": "Send Failure Alert via Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2400,
+        920
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account (replace me)"
+        }
+      }
     }
   ],
   "connections": {
-    "Every Sunday 09:00": {
-      "main": [[{ "node": "Fetch Weekly Cosmic Calendar", "type": "main", "index": 0 }]]
+    "Build AI Summary Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI Weekly Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Fetch Weekly Cosmic Calendar": {
-      "main": [[{ "node": "Has Valid Calendar Data?", "type": "main", "index": 0 }]]
+    "OpenAI Chat Model (Optional)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Weekly Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Weekly Summary": {
+      "main": [
+        [
+          {
+            "node": "Attach AI Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Sunday 09:00": {
+      "main": [
+        [
+          {
+            "node": "User Preferences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User Preferences": {
+      "main": [
+        [
+          {
+            "node": "Prepare Weekly Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Weekly Plan": {
+      "main": [
+        [
+          {
+            "node": "Fetch Cosmic Calendar",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Daily Moon",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Personal Transits Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personal Transits Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Personal Transits",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Transits Skipped Placeholder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Cosmic Calendar": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Daily Moon": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Moon Unavailable (Degraded)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moon Unavailable (Degraded)": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fetch Personal Transits": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 2
+          }
+        ],
+        [
+          {
+            "node": "Transits Unavailable (Degraded)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transits Unavailable (Degraded)": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Transits Skipped Placeholder": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge Parallel Results": {
+      "main": [
+        [
+          {
+            "node": "Score & Filter Weekly Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score & Filter Weekly Events": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Calendar Data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Has Valid Calendar Data?": {
       "main": [
-        [{ "node": "Split into 12 Zodiac Signs", "type": "main", "index": 0 }],
-        []
+        [
+          {
+            "node": "Critical Event This Week?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Split into 12 Zodiac Signs": {
-      "main": [[{ "node": "Compile Weekly Digest Email", "type": "main", "index": 0 }]]
+    "Critical Event This Week?": {
+      "main": [
+        [
+          {
+            "node": "Flag Critical Week",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Duplicate Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Compile Weekly Digest Email": {
-      "main": [[{ "node": "Send Weekly Digest via Gmail", "type": "main", "index": 0 }]]
+    "Flag Critical Week": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Send": {
+      "main": [
+        [
+          {
+            "node": "Already Sent This Week?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Sent This Week?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "AI Summary Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Summary Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Build AI Summary Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip AI Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach AI Summary": {
+      "main": [
+        [
+          {
+            "node": "Route by Theme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip AI Summary": {
+      "main": [
+        [
+          {
+            "node": "Route by Theme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Theme": {
+      "main": [
+        [
+          {
+            "node": "Career Theme Profile",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Love Theme Profile",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wellness Theme Profile",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "General Theme Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Career Theme Profile": {
+      "main": [
+        [
+          {
+            "node": "Compile Email + Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Love Theme Profile": {
+      "main": [
+        [
+          {
+            "node": "Compile Email + Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wellness Theme Profile": {
+      "main": [
+        [
+          {
+            "node": "Compile Email + Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "General Theme Profile": {
+      "main": [
+        [
+          {
+            "node": "Compile Email + Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile Email + Slack Digest": {
+      "main": [
+        [
+          {
+            "node": "Route by Delivery Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Delivery Channel": {
+      "main": [
+        [
+          {
+            "node": "Send Digest via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Digest via Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Digest via Gmail",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Digest via Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Digest via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Digest via Gmail": {
+      "main": [
+        [
+          {
+            "node": "Mark Week as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Digest via Slack": {
+      "main": [
+        [
+          {
+            "node": "Mark Week as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Week as Sent": {
+      "main": [
+        [
+          {
+            "node": "Log Digest to Google Sheets (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Failure Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Failure Alert via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
   "meta": {
     "templateCredsSetupCompleted": false
   }

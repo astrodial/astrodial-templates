@@ -1,57 +1,101 @@
 {
-  "name": "AstroDial — Daily Moon Phase, Void-of-Course Alert & AI Astrologer Agent",
+  "name": "AstroDial — Daily Moon Briefing with VoC Alerting, Week-Ahead Context & Multi-Channel Delivery",
   "nodes": [
     {
       "parameters": {
-        "content": "## AstroDial — Daily Moon & AI Astrologer Briefing\n\n### What this workflow does\nEvery morning at 07:30, this workflow calls the **AstroDial Daily Moon API (`POST /v1/moon/daily`)** to compute the exact **Moon sign**, **lunar phase & illumination %**, **next sign ingress time**, **today's Void-of-Course (VoC) Moon periods**, **days to next New/Full Moon**, and **current retrograde planets**, then formats a crisp daily briefing (plus an optional AI prompt) and delivers it via **Telegram**.\n\n### Prerequisites & Setup (5 minutes)\n1. **Subscribe to AstroDial on RapidAPI** (Free Basic tier includes 100 calls/month and supports `/v1/moon/daily`):\n   https://rapidapi.com/TeamAstroDial/api/astrodial\n2. **Create an HTTP Header Auth credential** in n8n:\n   - **Name:** `X-RapidAPI-Key`\n   - **Value:** Your RapidAPI key\n   - Select this credential in **Fetch Daily Moon State**.\n3. **Connect Telegram** in **Send Daily Moon Briefing** and set your `chatId` (or swap this node for Slack, Discord, or Gmail).\n\n### Optional Personalization & AI Upgrade\n- Add a `natal` object (`birth_date`, `birth_time`, `city`) to the JSON body to automatically include **which natal house the Moon transits today**.\n- Pass `{{ $json.ai_prompt }}` into an OpenAI / Claude / Gemini node before Telegram to turn the structured astronomical skeleton into a personalized daily journal prompt.\n- **Privacy:** Zero PII is stored by AstroDial.",
-        "height": 420,
-        "width": 600,
+        "content": "## AstroDial — Daily Moon Briefing (decision-driven edition)\n\nEvery morning 07:30: fetches today's Moon state **and** the 7-day cosmic calendar in\nparallel, scores the day (Void-of-Course now, ingress within hours, eclipse/station today,\nretrogrades), escalates urgent timing days, suppresses duplicate sends, optionally adds an\nLLM journaling summary, and routes to **Telegram, Slack, or Email**.\n\n### Setup (5 minutes)\n1. **AstroDial API key** — RapidAPI Basic $0 (100 calls/month; this workflow uses ~60/month):\n   https://rapidapi.com/TeamAstroDial/api/astrodial — create an **HTTP Header Auth**\n   credential named `X-RapidAPI-Key` and select it in both **Fetch …** nodes.\n   *Free-key alternative:* https://astrodial.app/free-key/ (1,000 calls/month) — change URLs\n   to `https://api.astrodial.app/v1/…`, drop the `X-RapidAPI-Host` header, name the\n   credential header `X-Api-Key`.\n2. **Edit `User Preferences`** — timezone, language, channel, chat/channel/email targets,\n   optional birth data for your personal Moon house transit, AI summary on/off.\n3. Connect only the delivery credential you selected, set `alert_email`, set the workflow\n   timezone, and activate.\n\n### Behaviour\n- Moon fetch failure (after 3 retries) aborts with a failure email; calendar failure only\n  removes the week-ahead section and is flagged in the briefing.\n- Urgent days (VoC now / ingress < 3h / eclipse today) get a 🚨 prefix so they stand out.\n- Same-day duplicate sends are suppressed via workflow static data (`force_resend` overrides).",
+        "height": 520,
+        "width": 1440,
         "color": 5
       },
-      "id": "note-daily-moon-overview",
+      "id": "setup-overview-01",
       "name": "Setup & Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [140, 40]
+      "position": [
+        160,
+        -320
+      ]
     },
     {
       "parameters": {
-        "content": "### 1. Daily Morning Trigger & API Call\nFires every day at 07:30 and fetches deterministic Moon phase, illumination %, VoC Moon windows, and sky-now retrogrades.",
-        "height": 260,
-        "width": 460,
+        "content": "### 1 · Preferences & Plan\nOne preferences node; the plan step validates channel/timezone and computes today's date + dedupe key.",
+        "height": 180,
+        "width": 760,
         "color": 4
       },
-      "id": "note-daily-moon-fetch",
-      "name": "Step 1-2 Note",
+      "id": "stage-1-note-02",
+      "name": "Stage 1 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [160, 490]
+      "position": [
+        160,
+        300
+      ]
     },
     {
       "parameters": {
-        "content": "### 2. Format Briefing & Validate Payload\nBuilds a clean Markdown briefing + ready-to-use AI Astrologer prompt, then guards against empty API responses.",
-        "height": 260,
-        "width": 480,
+        "content": "### 2 · Parallel Fetch\nDaily Moon (core) + 7-day calendar (week-ahead context). Calendar errors degrade; Moon errors alert.",
+        "height": 180,
+        "width": 760,
+        "color": 4
+      },
+      "id": "stage-2-note-03",
+      "name": "Stage 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3 · Evaluate & Escalate\nScores the day, decides routine / heads-up / urgent, checks duplicates, optional AI summary.",
+        "height": 180,
+        "width": 900,
         "color": 6
       },
-      "id": "note-daily-moon-format",
-      "name": "Step 3-4 Note",
+      "id": "stage-3-note-04",
+      "name": "Stage 3 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [660, 490]
+      "position": [
+        1700,
+        300
+      ]
     },
     {
       "parameters": {
-        "content": "### 3. Deliver Daily Briefing\nSends the daily Moon & VoC timing message to Telegram (easily swappable to Slack, Discord, or Email).",
-        "height": 260,
-        "width": 320,
+        "content": "### 4 · Compile & Route\nOne briefing rendered for Telegram/Slack/Email; state written only after delivery. Sheets log optional + disabled.",
+        "height": 180,
+        "width": 1100,
         "color": 3
       },
-      "id": "note-daily-moon-send",
-      "name": "Step 5 Note",
+      "id": "stage-4-note-05",
+      "name": "Stage 4 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1180, 490]
+      "position": [
+        3500,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Failure handling\nMoon HTTP errors / invalid payloads send one alert email instead of failing silently.",
+        "height": 160,
+        "width": 700,
+        "color": 2
+      },
+      "id": "failure-note-06",
+      "name": "Failure Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        1060
+      ]
     },
     {
       "parameters": {
@@ -65,11 +109,125 @@
           ]
         }
       },
-      "id": "trigger-daily-morning",
+      "id": "every-day-07-30-07",
       "name": "Every Day 07:30",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 590]
+      "position": [
+        200,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "user-preferences-timezone-08",
+              "name": "timezone",
+              "value": "America/New_York",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-lang-09",
+              "name": "lang",
+              "value": "en",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-delivery-channel-10",
+              "name": "delivery_channel",
+              "value": "telegram",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-telegram-chat-id-11",
+              "name": "telegram_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-slack-channel-id-12",
+              "name": "slack_channel_id",
+              "value": "YOUR_SLACK_CHANNEL_ID",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-recipient-email-13",
+              "name": "recipient_email",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-alert-email-14",
+              "name": "alert_email",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-include-personal-house-15",
+              "name": "include_personal_house",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-birth-date-16",
+              "name": "birth_date",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-birth-time-17",
+              "name": "birth_time",
+              "value": "12:00",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-birth-city-18",
+              "name": "birth_city",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-enable-ai-summary-19",
+              "name": "enable_ai_summary",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-force-resend-20",
+              "name": "force_resend",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "user-preferences-21",
+      "name": "User Preferences",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $input.first().json;\nconst CHANNELS = ['telegram','slack','email'];\nconst channel = CHANNELS.includes(String(p.delivery_channel || '').toLowerCase())\n  ? String(p.delivery_channel).toLowerCase() : 'telegram';\nconst today = $now.toFormat('yyyy-MM-dd');\nconst weekEnd = $now.plus({ days: 6 }).toFormat('yyyy-MM-dd');\nconst personalEnabled = Boolean(p.include_personal_house && p.birth_date && p.birth_city);\nreturn [{ json: { ...p, delivery_channel: channel, today, week_end: weekEnd,\n  personal_enabled: personalEnabled,\n  dedupe_key: [today, channel, p.lang || 'en'].join('|'),\n  enable_ai_summary: Boolean(p.enable_ai_summary),\n  force_resend: Boolean(p.force_resend) } }];\n"
+      },
+      "id": "prepare-daily-plan-22",
+      "name": "Prepare Daily Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        640
+      ]
     },
     {
       "parameters": {
@@ -92,36 +250,159 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ date: $now.toFormat('yyyy-MM-dd'), time: '08:00', timezone: 'America/New_York', include_sky_now: true, lang: 'en' }) }}"
+        "jsonBody": "={{ JSON.stringify(Object.assign({ date: $('Prepare Daily Plan').first().json.today, time: '07:30', timezone: $('Prepare Daily Plan').first().json.timezone, include_sky_now: true, lang: $('Prepare Daily Plan').first().json.lang }, $('Prepare Daily Plan').first().json.personal_enabled ? { natal: { birth_date: $('Prepare Daily Plan').first().json.birth_date, birth_time: $('Prepare Daily Plan').first().json.birth_time || '12:00', city: $('Prepare Daily Plan').first().json.birth_city } } : {})) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
       },
-      "id": "fetch-daily-moon",
-      "name": "Fetch Daily Moon State",
+      "id": "fetch-daily-moon-23",
+      "name": "Fetch Daily Moon",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [440, 590]
+      "position": [
+        960,
+        500
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "AstroDial RapidAPI (X-RapidAPI-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "notes": "Retries 3x (5s apart) on failure; final failure goes to the error output (bottom)."
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nif (!data || !data.moon || !data.moon.sign) {\n  return [{ json: { valid: false, message: '', ai_prompt: '' } }];\n}\n\nconst m = data.moon;\nconst vocList = (data.voc_periods || []).map((v) => `${v.start} -> ${v.end} (${v.from_sign} to ${v.to_sign})`);\nconst vocText = vocList.length > 0 ? vocList.join('; ') : 'None today';\nconst rxList = data.sky_now && Array.isArray(data.sky_now.retrograde_planets) && data.sky_now.retrograde_planets.length > 0\n  ? data.sky_now.retrograde_planets.join(', ')\n  : 'None';\nconst nextNew = data.next_lunations?.new_moon;\nconst nextFull = data.next_lunations?.full_moon;\nconst personalLine = data.personal_transit\n  ? `\\nPersonal Transit: Moon in Natal House ${data.personal_transit.moon_natal_house} (${data.personal_transit.house_system})`\n  : '';\n\nconst message = [\n  `Daily Moon Briefing (${data.meta.date} | ${data.meta.timezone})`,\n  `Moon: ${m.sign} ${m.deg} deg | ${m.phase} (${m.illumination_pct}% illuminated)`,\n  `Next Ingress: ${m.next_ingress.to_sign} at ${m.next_ingress.at} (in ${m.next_ingress.hours_away}h)`,\n  `Void-of-Course Now: ${m.is_void_of_course ? 'YES - Pause major launches' : 'No'}`,\n  `Today's VoC Windows: ${vocText}`,\n  `Retrograde Planets: ${rxList}`,\n  nextNew ? `Next New Moon: ${nextNew.sign} in ${nextNew.days_away} days (${nextNew.at})` : '',\n  nextFull ? `Next Full Moon: ${nextFull.sign} in ${nextFull.days_away} days (${nextFull.at})` : '',\n  personalLine,\n  'Powered by AstroDial (https://astrodial.app)'\n].filter(Boolean).join('\\n');\n\nconst ai_prompt = `Act as a calm, practical daily astrologer. Based strictly on this verified astronomical data from AstroDial, write a 3-sentence daily focus and 1 journaling question:\\n\\n${message}`;\n\nreturn [{ json: { valid: true, date: data.meta.date, moon_sign: m.sign, phase: m.phase, message, ai_prompt } }];"
+        "method": "POST",
+        "url": "https://astrodial.p.rapidapi.com/v1/calendar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "astrodial.p.rapidapi.com"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ start_date: $('Prepare Daily Plan').first().json.today, end_date: $('Prepare Daily Plan').first().json.week_end, timezone: $('Prepare Daily Plan').first().json.timezone, include_voc: true, include_eclipses: true, include_sign_impacts: false, lang: $('Prepare Daily Plan').first().json.lang }) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
       },
-      "id": "format-daily-moon",
-      "name": "Format Daily Moon Briefing",
+      "id": "fetch-week-ahead-calendar-24",
+      "name": "Fetch Week-Ahead Calendar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        760
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "AstroDial RapidAPI (X-RapidAPI-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "notes": "Retries 3x (5s apart) on failure; final failure goes to the error output (bottom)."
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "calendar-unavailable-degraded-calendar-unavailable-25",
+              "name": "calendar_unavailable",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "calendar-unavailable-degraded-degraded-note-26",
+              "name": "degraded_note",
+              "value": "Week-ahead calendar unavailable today (API error after retries).",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "calendar-unavailable-degraded-27",
+      "name": "Calendar Unavailable (Degraded)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2,
+        "options": {}
+      },
+      "id": "merge-parallel-results-28",
+      "name": "Merge Parallel Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turn raw Moon + calendar payloads into a scored, decision-ready briefing model.\nconst plan = $('Prepare Daily Plan').first().json;\nconst items = $input.all().map((i) => i.json);\nconst moonData = items.find((i) => i && i.moon && i.moon.sign) || null;\nconst calendar = items.find((i) => i && (i.stations || i.lunations)) || null;\nconst degradedNotes = items.map((i) => i && i.degraded_note).filter(Boolean);\nif (!moonData) {\n  return [{ json: { ...plan, valid: false,\n    error_detail: 'Daily Moon payload missing moon.sign: ' + JSON.stringify(items).slice(0, 500) } }];\n}\nconst m = moonData.moon;\nconst today = plan.today;\nconst eclipseToday = (calendar?.eclipses || []).filter((e) => String(e.at).startsWith(today));\nconst stationToday = (calendar?.stations || []).filter((s) => String(s.at).startsWith(today));\nconst lunationToday = (calendar?.lunations || []).filter((l) => String(l.at).startsWith(today));\nconst ingressSoon = m.next_ingress && Number(m.next_ingress.hours_away) < 3;\n\nlet score = 0; const reasons = [];\nif (m.is_void_of_course) { score += 50; reasons.push('Void-of-Course Moon right now'); }\nif (eclipseToday.length) { score += 50; reasons.push('Eclipse today'); }\nif (ingressSoon) { score += 30; reasons.push(`Moon ingress into ${m.next_ingress.to_sign} in ${m.next_ingress.hours_away}h`); }\nif (stationToday.length) { score += 30; reasons.push(stationToday.map((s) => `${s.planet} stations ${s.event}`).join(', ')); }\nif (lunationToday.length) { score += 20; reasons.push(lunationToday.map((l) => `${l.type} in ${l.sign}`).join(', ')); }\nif ((moonData.voc_periods || []).length) { score += 10; reasons.push('VoC window(s) today'); }\nconst alertLevel = score >= 50 ? 'urgent' : score >= 20 ? 'heads-up' : 'routine';\n\nconst weekAhead = calendar ? [\n  ...(calendar.eclipses || []).map((e) => `[eclipse] ${e.kind || ''} ${e.type} in ${e.sign} — ${e.at}`),\n  ...(calendar.stations || []).map((s) => `[station] ${s.planet} stations ${s.event} (${s.sign}) — ${s.at}`),\n  ...(calendar.lunations || []).map((l) => `[lunation] ${l.type} in ${l.sign} — ${l.at}`),\n].slice(0, 6) : [];\n\nreturn [{ json: { ...plan, valid: true, alert_level: alertLevel, urgency_score: score,\n  urgency_reasons: reasons, subject_prefix: '',\n  moon: { sign: m.sign, deg: m.deg, phase: m.phase, illumination_pct: m.illumination_pct,\n    is_void_of_course: Boolean(m.is_void_of_course), next_ingress: m.next_ingress || null },\n  voc_periods: moonData.voc_periods || [],\n  retrograde_planets: moonData.sky_now?.retrograde_planets || [],\n  next_lunations: moonData.next_lunations || {},\n  personal_transit: moonData.personal_transit || null,\n  week_ahead: weekAhead, degraded_notes: degradedNotes } }];\n"
+      },
+      "id": "evaluate-day-score-urgency-29",
+      "name": "Evaluate Day & Score Urgency",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [720, 590]
+      "position": [
+        1680,
+        640
+      ]
     },
     {
       "parameters": {
         "conditions": {
           "options": {
-            "caseSensitive": true,
+            "caseSensitive": false,
             "leftValue": "",
-            "typeValidation": "strict",
+            "typeValidation": "loose",
             "version": 2
           },
           "conditions": [
             {
-              "id": "cond-moon-valid",
+              "id": "has-valid-moon-data-cond-30",
               "leftValue": "={{ $json.valid }}",
               "rightValue": true,
               "operator": {
@@ -135,46 +416,889 @@
         },
         "options": {}
       },
-      "id": "check-moon-valid",
-      "name": "Valid Moon Data?",
+      "id": "has-valid-moon-data-31",
+      "name": "Has Valid Moon Data?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [960, 590]
+      "position": [
+        1920,
+        640
+      ]
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "={{ $json.message }}",
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "urgent-timing-day-cond-32",
+              "leftValue": "={{ $json.alert_level === 'urgent' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "urgent-timing-day-33",
+      "name": "Urgent Timing Day?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "flag-urgent-day-subject-prefix-34",
+              "name": "subject_prefix",
+              "value": "🚨 Urgent timing — ",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "flag-urgent-day-35",
+      "name": "Flag Urgent Day",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2400,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst store = $getWorkflowStaticData('global');\nstore.sentDays = store.sentDays || {};\nconst alreadySent = Boolean(store.sentDays[item.dedupe_key]) && !item.force_resend;\nreturn [{ json: { ...item, already_sent: alreadySent } }];\n"
+      },
+      "id": "check-duplicate-send-36",
+      "name": "Check Duplicate Send",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "already-sent-today-cond-37",
+              "leftValue": "={{ $json.already_sent }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "already-sent-today-38",
+      "name": "Already Sent Today?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2880,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ai-summary-enabled-cond-39",
+              "leftValue": "={{ $json.enable_ai_summary }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-summary-enabled-40",
+      "name": "AI Summary Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3120,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nreturn [{ json: { ...d,\n  ai_system_prompt: 'You are a calm, practical daily astrologer. Use ONLY the verified AstroDial data provided; never invent times or signs.',\n  ai_user_prompt: [\n    `Write in language \"${d.lang}\": a 3-sentence daily focus plus 1 journaling question.`,\n    `Moon: ${d.moon.sign} ${d.moon.deg}°, ${d.moon.phase}, ${d.moon.illumination_pct}% illuminated, VoC now: ${d.moon.is_void_of_course}.`,\n    `Alert level: ${d.alert_level} (${d.urgency_reasons.join('; ') || 'routine day'}).`,\n    d.week_ahead.length ? `Week ahead: ${d.week_ahead.join(' | ')}` : '',\n  ].filter(Boolean).join('\\n') } }];\n"
+      },
+      "id": "build-ai-summary-prompt-41",
+      "name": "Build AI Summary Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.ai_user_prompt }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{ $json.ai_system_prompt }}"
+            }
+          ]
+        }
+      },
+      "id": "ai-daily-summary-42",
+      "name": "AI Daily Summary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        3620,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "openai-chat-model-optional-43",
+      "name": "OpenAI Chat Model (Optional)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        3620,
+        680
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "OpenAI account (optional, replace me)"
+        }
+      },
+      "notes": "Only used when the AI summary preference is enabled (default: off)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Build AI Summary Prompt').first().json;\nconst aiText = $input.first().json.text || $input.first().json.output || '';\nreturn [{ json: { ...base, ai_summary: String(aiText).trim() } }];\n"
+      },
+      "id": "attach-ai-summary-44",
+      "name": "Attach AI Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3880,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "skip-ai-summary-ai-summary-45",
+              "name": "ai_summary",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "skip-ai-summary-46",
+      "name": "Skip AI Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3360,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst vocText = d.voc_periods.length\n  ? d.voc_periods.map((v) => `${v.start} → ${v.end} (${v.from_sign} → ${v.to_sign})`).join('; ')\n  : 'None today';\nconst lines = [\n  `${d.subject_prefix || ''}Daily Moon Briefing · ${d.today} (${d.timezone}) · ${d.alert_level.toUpperCase()}`,\n  d.urgency_reasons.length ? `Why: ${d.urgency_reasons.join('; ')}` : '',\n  `Moon: ${d.moon.sign} ${d.moon.deg}° · ${d.moon.phase} (${d.moon.illumination_pct}% illuminated)`,\n  d.moon.next_ingress ? `Next ingress: ${d.moon.next_ingress.to_sign} at ${d.moon.next_ingress.at} (in ${d.moon.next_ingress.hours_away}h)` : '',\n  `Void-of-Course now: ${d.moon.is_void_of_course ? 'YES — pause major launches/signings' : 'No'}`,\n  `Today's VoC windows: ${vocText}`,\n  `Retrograde planets: ${d.retrograde_planets.length ? d.retrograde_planets.join(', ') : 'None'}`,\n  d.next_lunations.new_moon ? `Next New Moon: ${d.next_lunations.new_moon.sign} in ${d.next_lunations.new_moon.days_away} days (${d.next_lunations.new_moon.at})` : '',\n  d.next_lunations.full_moon ? `Next Full Moon: ${d.next_lunations.full_moon.sign} in ${d.next_lunations.full_moon.days_away} days (${d.next_lunations.full_moon.at})` : '',\n  d.personal_transit ? `Personal: Moon transits your natal house ${d.personal_transit.moon_natal_house} (${d.personal_transit.house_system}); next house ${d.personal_transit.next_moon_natal_house}.` : '',\n  d.week_ahead.length ? `Week ahead:\\n${d.week_ahead.map((l) => `• ${l}`).join('\\n')}` : '',\n  d.ai_summary ? `AI focus:\\n${d.ai_summary}` : '',\n  ...(d.degraded_notes || []).map((n) => `⚠ ${n}`),\n  'Powered by AstroDial · https://astrodial.app',\n].filter(Boolean);\nconst text = lines.join('\\n');\nreturn [{ json: { ...d, subject: lines[0], message_text: text,\n  html_body: `<pre style=\"font-family:inherit;white-space:pre-wrap;\">${esc(text)}</pre>` } }];\n"
+      },
+      "id": "compile-daily-briefing-47",
+      "name": "Compile Daily Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4140,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-delivery-channel-telegram-48",
+                    "leftValue": "={{ $json.delivery_channel }}",
+                    "rightValue": "telegram",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Telegram"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-delivery-channel-slack-49",
+                    "leftValue": "={{ $json.delivery_channel }}",
+                    "rightValue": "slack",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Slack"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-delivery-channel-email-50",
+                    "leftValue": "={{ $json.delivery_channel }}",
+                    "rightValue": "email",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Email"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Telegram (fallback)"
+        }
+      },
+      "id": "route-by-delivery-channel-51",
+      "name": "Route by Delivery Channel",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        4380,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "={{ $json.message_text }}",
         "additionalFields": {
           "appendAttribution": false
         }
       },
-      "id": "send-telegram-briefing",
-      "name": "Send Daily Moon Briefing",
+      "id": "send-briefing-via-telegram-52",
+      "name": "Send Briefing via Telegram",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [1260, 570]
+      "position": [
+        4620,
+        420
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Telegram Bot (replace me)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.slack_channel_id }}"
+        },
+        "text": "={{ $json.message_text }}",
+        "otherOptions": {}
+      },
+      "id": "send-briefing-via-slack-53",
+      "name": "Send Briefing via Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        4620,
+        640
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Slack account (replace me)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.recipient_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html_body }}",
+        "options": {}
+      },
+      "id": "send-briefing-via-gmail-54",
+      "name": "Send Briefing via Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        4620,
+        860
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account (replace me)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst store = $getWorkflowStaticData('global');\nstore.sentDays = store.sentDays || {};\nstore.sentDays[d.dedupe_key] = { sent_at: new Date().toISOString(), alert_level: d.alert_level };\nconst keys = Object.keys(store.sentDays).sort();\nwhile (keys.length > 62) delete store.sentDays[keys.shift()];\nreturn [{ json: { dedupe_key: d.dedupe_key, date: d.today, channel: d.delivery_channel,\n  alert_level: d.alert_level, urgency_score: d.urgency_score,\n  sent_at: store.sentDays[d.dedupe_key].sent_at } }];\n"
+      },
+      "id": "mark-day-as-sent-55",
+      "name": "Mark Day as Sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4860,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Daily Moon Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Sent At (UTC)": "={{ $json.sent_at }}",
+            "Date": "={{ $json.date }}",
+            "Channel": "={{ $json.channel }}",
+            "Alert Level": "={{ $json.alert_level }}",
+            "Urgency Score": "={{ $json.urgency_score }}",
+            "Dedupe Key": "={{ $json.dedupe_key }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-briefing-to-google-sheets-optional-56",
+      "name": "Log Briefing to Google Sheets (Optional)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        5100,
+        640
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account (replace me)"
+        }
+      },
+      "disabled": true,
+      "notes": "OPTIONAL audit log, disabled by default. Enable after setting your Sheet ID and column headers."
+    },
+    {
+      "parameters": {
+        "jsCode": "const prefs = $('User Preferences').first().json;\nconst item = $input.first().json || {};\nconst detail = item.error_detail || item.error?.message || item.message ||\n  JSON.stringify(item).slice(0, 800);\nreturn [{ json: { alert_email: prefs.alert_email || prefs.recipient_email,\n  subject: '⚠ AstroDial Daily Moon Briefing failed — action needed',\n  html_body: `<h3>Daily Moon Briefing failed</h3>\n<p>The Daily Moon payload could not be fetched or validated after retries, so no briefing was sent today.</p>\n<p><strong>Detail:</strong> ${String(detail).replace(/</g, '&lt;')}</p>\n<p>Check your AstroDial credential / quota, then re-run manually. Set <code>force_resend</code> if today was already marked sent.</p>` } }];\n"
+      },
+      "id": "build-failure-alert-57",
+      "name": "Build Failure Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        920
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.alert_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html_body }}",
+        "options": {}
+      },
+      "id": "send-failure-alert-via-gmail-58",
+      "name": "Send Failure Alert via Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2160,
+        920
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account (replace me)"
+        }
+      }
     }
   ],
   "connections": {
-    "Every Day 07:30": {
-      "main": [[{ "node": "Fetch Daily Moon State", "type": "main", "index": 0 }]]
-    },
-    "Fetch Daily Moon State": {
-      "main": [[{ "node": "Format Daily Moon Briefing", "type": "main", "index": 0 }]]
-    },
-    "Format Daily Moon Briefing": {
-      "main": [[{ "node": "Valid Moon Data?", "type": "main", "index": 0 }]]
-    },
-    "Valid Moon Data?": {
+    "Build AI Summary Prompt": {
       "main": [
-        [{ "node": "Send Daily Moon Briefing", "type": "main", "index": 0 }],
-        []
+        [
+          {
+            "node": "AI Daily Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Optional)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Daily Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Daily Summary": {
+      "main": [
+        [
+          {
+            "node": "Attach AI Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Day 07:30": {
+      "main": [
+        [
+          {
+            "node": "User Preferences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User Preferences": {
+      "main": [
+        [
+          {
+            "node": "Prepare Daily Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Daily Plan": {
+      "main": [
+        [
+          {
+            "node": "Fetch Daily Moon",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Week-Ahead Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Daily Moon": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Week-Ahead Calendar": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Calendar Unavailable (Degraded)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Unavailable (Degraded)": {
+      "main": [
+        [
+          {
+            "node": "Merge Parallel Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Parallel Results": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Day & Score Urgency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Day & Score Urgency": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Moon Data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Moon Data?": {
+      "main": [
+        [
+          {
+            "node": "Urgent Timing Day?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Urgent Timing Day?": {
+      "main": [
+        [
+          {
+            "node": "Flag Urgent Day",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Duplicate Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flag Urgent Day": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Send": {
+      "main": [
+        [
+          {
+            "node": "Already Sent Today?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Sent Today?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "AI Summary Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Summary Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Build AI Summary Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip AI Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach AI Summary": {
+      "main": [
+        [
+          {
+            "node": "Compile Daily Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip AI Summary": {
+      "main": [
+        [
+          {
+            "node": "Compile Daily Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile Daily Briefing": {
+      "main": [
+        [
+          {
+            "node": "Route by Delivery Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Delivery Channel": {
+      "main": [
+        [
+          {
+            "node": "Send Briefing via Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Briefing via Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Briefing via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Briefing via Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Briefing via Telegram": {
+      "main": [
+        [
+          {
+            "node": "Mark Day as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Briefing via Slack": {
+      "main": [
+        [
+          {
+            "node": "Mark Day as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Briefing via Gmail": {
+      "main": [
+        [
+          {
+            "node": "Mark Day as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Day as Sent": {
+      "main": [
+        [
+          {
+            "node": "Log Briefing to Google Sheets (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Failure Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Failure Alert via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
   "meta": {
     "templateCredsSetupCompleted": false
   }

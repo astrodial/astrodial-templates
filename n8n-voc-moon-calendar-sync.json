@@ -1,57 +1,101 @@
 {
-  "name": "AstroDial — Sync Void-of-Course Moon, Retrogrades & New Moon Ritual Windows to Google Calendar",
+  "name": "AstroDial — Sync Void-of-Course Moon, Ritual Windows, Stations & Eclipses to Google Calendar (Deduped)",
   "nodes": [
     {
       "parameters": {
-        "content": "## AstroDial — Electional Moon & Retrograde Calendar Sync\n\n### What this workflow does\nEvery Monday at 08:00, this workflow fetches the upcoming 7-day electional cosmic calendar from the **AstroDial API**, extracts **Void-of-Course (VoC) Moon intervals**, **VoC-free New Moon Ritual Windows**, and **Planetary Retrograde/Direct Stations**, and creates timed events directly in **Google Calendar**.\n\n### Prerequisites & Setup (5 minutes)\n1. **Subscribe to AstroDial on RapidAPI** (Free Basic tier includes 100 calls/month; this workflow uses ~4 calls/month):\n   https://rapidapi.com/TeamAstroDial/api/astrodial\n2. **Create an HTTP Header Auth credential** in n8n:\n   - **Name:** `X-RapidAPI-Key`\n   - **Value:** Your RapidAPI key\n   - Select this credential in **Fetch VoC Moon & Ritual Windows**.\n3. **Connect Google Calendar** in **Create Google Calendar Event** and select your target calendar (default: `primary`).\n\n### Behavior, Customization & Limitations\n- Queries a non-overlapping **7-day window** (`today` through `today + 6 days` inclusive) aligned with the weekly Monday schedule to prevent duplicate calendar events.\n- Requests timestamps in **UTC** and outputs standard RFC 3339 (`Z`) start/end timestamps so Google Calendar automatically displays every event in your calendar's local timezone.\n- Planetary stations are scheduled as 30-minute markers so Google Calendar displays them cleanly.\n- **Privacy:** Zero PII is sent or stored.",
-        "height": 390,
-        "width": 580,
+        "content": "## AstroDial — Electional Calendar Sync (decision-driven edition)\n\nEvery Monday 08:00: fetches the next 7 days of electional timing, **filters** it by your\npreferences (event types, minimum VoC duration), **dedupes** against everything already\nsynced, styles each event type differently (colour + reminder), and creates the survivors\nin Google Calendar. Re-running it never duplicates events.\n\n### Setup (5 minutes)\n1. **AstroDial API key** — RapidAPI Basic $0 (100 calls/month; ~4-5/month here):\n   https://rapidapi.com/TeamAstroDial/api/astrodial — **HTTP Header Auth** credential named\n   `X-RapidAPI-Key`, selected in **Fetch Electional Calendar**.\n   *Free-key alternative:* https://astrodial.app/free-key/ — URL `https://api.astrodial.app/v1/calendar`,\n   drop `X-RapidAPI-Host`, credential header `X-Api-Key`.\n2. **Edit `User Preferences`** — calendar ID (`primary` or a dedicated \"AstroDial\" calendar),\n   which event types to sync, minimum VoC minutes, reminder lead time, alert email.\n3. Connect **Google Calendar**, set the workflow timezone, activate. Optional Sheets audit\n   log ships disabled.\n\n### Behaviour\n- Timestamps are requested in UTC and written as RFC 3339, so Google Calendar renders them\n  in each viewer's local timezone.\n- Dedupe state lives in workflow static data (production runs only). If you delete events\n  manually and want them back, clear the workflow's static data or wait for next week —\n  already-synced keys are remembered for ~8 weeks.\n- Fetch/create failures (after retries) send one alert email; a quiet week with zero\n  matching events simply ends without creating anything.",
+        "height": 540,
+        "width": 1440,
         "color": 5
       },
-      "id": "note-voc-overview",
+      "id": "setup-overview-59",
       "name": "Setup & Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [140, 40]
+      "position": [
+        160,
+        -320
+      ]
     },
     {
       "parameters": {
-        "content": "### 1. Weekly Trigger & API Call\nRuns every Monday at 08:00 and requests the next 7 days of VoC Moon periods, eclipses, ritual windows, and stations.",
-        "height": 260,
-        "width": 460,
+        "content": "### 1 · Preferences & Plan\nEvent-type toggles, VoC duration floor, calendar target and the 7-day UTC window are decided here.",
+        "height": 180,
+        "width": 760,
         "color": 4
       },
-      "id": "note-voc-fetch",
-      "name": "Step 1-2 Note",
+      "id": "stage-1-note-60",
+      "name": "Stage 1 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [160, 460]
+      "position": [
+        160,
+        300
+      ]
     },
     {
       "parameters": {
-        "content": "### 2. Parse & Guard Empty Weeks\nParses VoC Moon intervals, VoC-free New Moon windows, and 30-min planetary station markers, then filters out invalid items.",
-        "height": 260,
-        "width": 480,
+        "content": "### 2 · Fetch, Parse & Filter\nParses VoC strings, ritual windows, stations, eclipses and ingresses; drops disabled types and too-short VoC periods.",
+        "height": 180,
+        "width": 900,
         "color": 6
       },
-      "id": "note-voc-parse",
-      "name": "Step 3-4 Note",
+      "id": "stage-2-note-61",
+      "name": "Stage 2 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [660, 460]
+      "position": [
+        900,
+        160
+      ]
     },
     {
       "parameters": {
-        "content": "### 3. Sync to Google Calendar\nCreates each astrological timing window in your selected Google Calendar.",
-        "height": 260,
-        "width": 320,
-        "color": 3
+        "content": "### 3 · Dedupe & Style by Type\nStatic-data dedupe removes already-synced events; the Switch assigns per-type colour/reminder before creation.",
+        "height": 180,
+        "width": 1100,
+        "color": 6
       },
-      "id": "note-voc-sync",
-      "name": "Step 5 Note",
+      "id": "stage-3-note-62",
+      "name": "Stage 3 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1180, 460]
+      "position": [
+        1900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4 · Create, Mark, (Log)\nEvents are marked synced only after Google Calendar accepts them. Sheets log is optional and disabled.",
+        "height": 180,
+        "width": 900,
+        "color": 3
+      },
+      "id": "stage-4-note-63",
+      "name": "Stage 4 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3100,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Failure handling\nCalendar fetch or event-creation errors (after retries) send one alert email with the detail.",
+        "height": 160,
+        "width": 700,
+        "color": 2
+      },
+      "id": "failure-note-64",
+      "name": "Failure Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        1060
+      ]
     },
     {
       "parameters": {
@@ -59,17 +103,115 @@
           "interval": [
             {
               "field": "weeks",
-              "triggerAtDay": [1],
+              "triggerAtDay": [
+                1
+              ],
               "triggerAtHour": 8
             }
           ]
         }
       },
-      "id": "trigger-monday",
+      "id": "every-monday-08-00-65",
       "name": "Every Monday 08:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 560]
+      "position": [
+        200,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "user-preferences-google-calendar-id-66",
+              "name": "google_calendar_id",
+              "value": "primary",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-lang-67",
+              "name": "lang",
+              "value": "en",
+              "type": "string"
+            },
+            {
+              "id": "user-preferences-sync-voc-moon-68",
+              "name": "sync_voc_moon",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-sync-ritual-windows-69",
+              "name": "sync_ritual_windows",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-sync-stations-70",
+              "name": "sync_stations",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-sync-eclipses-71",
+              "name": "sync_eclipses",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-sync-ingresses-72",
+              "name": "sync_ingresses",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "user-preferences-min-voc-minutes-73",
+              "name": "min_voc_minutes",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "user-preferences-reminder-minutes-before-74",
+              "name": "reminder_minutes_before",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "user-preferences-alert-email-75",
+              "name": "alert_email",
+              "value": "you@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "user-preferences-76",
+      "name": "User Preferences",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $input.first().json;\n// UTC window keeps dedupe keys stable regardless of the viewer's timezone.\nconst start = $now.toUTC().startOf('day');\nreturn [{ json: { ...p,\n  start_date: start.toFormat('yyyy-MM-dd'),\n  end_date: start.plus({ days: 6 }).toFormat('yyyy-MM-dd'),\n  min_voc_minutes: Number(p.min_voc_minutes ?? 30),\n  reminder_minutes_before: Number(p.reminder_minutes_before ?? 60) } }];\n"
+      },
+      "id": "prepare-sync-plan-77",
+      "name": "Prepare Sync Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        640
+      ]
     },
     {
       "parameters": {
@@ -92,36 +234,61 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ start_date: $now.toUTC().toFormat('yyyy-MM-dd'), end_date: $now.toUTC().plus({ days: 6 }).toFormat('yyyy-MM-dd'), timezone: 'UTC', include_voc: true, include_eclipses: true, include_sign_impacts: false, lang: 'en' }) }}"
+        "jsonBody": "={{ JSON.stringify({ start_date: $('Prepare Sync Plan').first().json.start_date, end_date: $('Prepare Sync Plan').first().json.end_date, timezone: 'UTC', include_voc: true, include_eclipses: true, include_sign_impacts: false, lang: $('Prepare Sync Plan').first().json.lang }) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
       },
-      "id": "fetch-voc-calendar",
-      "name": "Fetch VoC Moon & Ritual Windows",
+      "id": "fetch-electional-calendar-78",
+      "name": "Fetch Electional Calendar",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [440, 560]
+      "position": [
+        960,
+        640
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "AstroDial RapidAPI (X-RapidAPI-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "notes": "Retries 3x (5s apart) on failure; final failure goes to the error output (bottom)."
     },
     {
       "parameters": {
-        "jsCode": "const cal = $input.first().json;\nconst events = [];\n\n// Normalizes AstroDial UTC minute timestamps (YYYY-MM-DDTHH:MM) into strict RFC 3339 (YYYY-MM-DDTHH:MM:00Z)\nconst toUtcRfc3339 = (ts) => {\n  if (!ts) return '';\n  if (/Z$|[+-]\\d{2}:\\d{2}$/.test(ts)) return ts;\n  return ts.length === 16 ? `${ts}:00Z` : `${ts}Z`;\n};\n\nconst addMinutesUtc = (ts, mins) => {\n  const d = new Date(toUtcRfc3339(ts));\n  if (Number.isNaN(d.getTime())) return toUtcRfc3339(ts);\n  return new Date(d.getTime() + mins * 60000).toISOString();\n};\n\nfor (const line of cal.voc_moon || []) {\n  const m = /^(\\S+)\\.\\.(\\S+)\\s+(\\S+)(?:\\s+\\((.+)\\))?$/.exec(line);\n  if (!m) continue;\n  const [, startRaw, endRaw, shift, last] = m;\n  const start = toUtcRfc3339(startRaw);\n  const endFull = endRaw.length === 5 ? `${startRaw.slice(0, 11)}${endRaw}` : endRaw;\n  const end = toUtcRfc3339(endFull);\n  if (new Date(end).getTime() <= new Date(start).getTime()) continue;\n  events.push({\n    summary: `Void-of-Course Moon (${shift})`,\n    start,\n    end,\n    description: `Last major aspect: ${last || 'None'}. Avoid signing major contracts or launching critical initiatives during Void-of-Course Moon.`\n  });\n}\n\nfor (const rw of cal.moon_ritual_windows || []) {\n  for (const [startRaw, endRaw] of rw.voc_free || []) {\n    const start = toUtcRfc3339(startRaw);\n    const end = toUtcRfc3339(endRaw);\n    if (new Date(end).getTime() <= new Date(start).getTime()) continue;\n    events.push({\n      summary: `New Moon in ${rw.sign} — VoC-Free Ritual Window`,\n      start,\n      end,\n      description: `New Moon peak at ${toUtcRfc3339(rw.new_moon)}. This window excludes all Void-of-Course Moon intervals.`\n    });\n  }\n}\n\nfor (const st of cal.stations || []) {\n  const start = toUtcRfc3339(st.at);\n  events.push({\n    summary: `${st.planet} stations ${st.event} (${st.sign} ${st.deg} deg)`,\n    start,\n    end: addMinutesUtc(st.at, 30),\n    description: `Planetary station detected dynamically by AstroDial API.`\n  });\n}\n\nreturn events.map((e) => ({ json: e }));"
+        "jsCode": "// Parse every electional event type, apply preference filters, and attach a\n// stable dedupe key (type + start + summary) to each survivor.\nconst plan = $('Prepare Sync Plan').first().json;\nconst cal = $input.first().json || {};\nif (!cal.meta && !cal.voc_moon && !cal.stations) {\n  return [{ json: { valid: false, summary: '',\n    error_detail: 'Calendar payload unrecognized: ' + JSON.stringify(cal).slice(0, 500) } }];\n}\nconst toUtc = (ts) => {\n  if (!ts) return '';\n  if (/Z$|[+-]\\d{2}:\\d{2}$/.test(ts)) return ts;\n  return ts.length === 16 ? `${ts}:00Z` : `${ts}Z`;\n};\nconst addMin = (ts, mins) => new Date(new Date(toUtc(ts)).getTime() + mins * 60000).toISOString();\nconst events = [];\nconst add = (event_type, summary, start, end, description) => {\n  if (!start || !end || new Date(end) <= new Date(start)) return;\n  events.push({ valid: true, event_type, summary, start, end, description,\n    dedupe_key: `${event_type}|${start}|${summary}`,\n    google_calendar_id: plan.google_calendar_id,\n    reminder_minutes_before: plan.reminder_minutes_before });\n};\n\nif (plan.sync_voc_moon) {\n  for (const line of cal.voc_moon || []) {\n    const m = /^(\\S+)\\.\\.(\\S+)\\s+(\\S+)(?:\\s+\\((.+)\\))?$/.exec(line);\n    if (!m) continue;\n    const [, startRaw, endRaw, shift, last] = m;\n    const start = toUtc(startRaw);\n    const end = toUtc(endRaw.length === 5 ? `${startRaw.slice(0, 11)}${endRaw}` : endRaw);\n    const minutes = (new Date(end) - new Date(start)) / 60000;\n    if (minutes < plan.min_voc_minutes) continue;  // skip trivially short VoC periods\n    add('voc', `🌑 Void-of-Course Moon (${shift})`, start, end,\n      `Last major aspect: ${last || 'None'}. Avoid signing major contracts or launching critical initiatives; routine work is fine. (AstroDial)`);\n  }\n}\nif (plan.sync_ritual_windows) {\n  for (const rw of cal.moon_ritual_windows || []) {\n    for (const [s, e] of rw.voc_free || []) {\n      add('ritual', `🌕 New Moon in ${rw.sign} — VoC-Free Ritual Window`, toUtc(s), toUtc(e),\n        `New Moon peak at ${toUtc(rw.new_moon)}. Window excludes all Void-of-Course Moon intervals — good for intention-setting and launches. (AstroDial)`);\n    }\n  }\n}\nif (plan.sync_stations) {\n  for (const st of cal.stations || []) {\n    add('station', `🪐 ${st.planet} stations ${st.event} (${st.sign} ${st.deg}°)`,\n      toUtc(st.at), addMin(st.at, 30),\n      `Planetary station: ${st.planet} turns ${st.event}. Expect themes of ${st.planet} to pivot this week. (AstroDial)`);\n  }\n}\nif (plan.sync_eclipses) {\n  for (const ec of cal.eclipses || []) {\n    add('eclipse', `🌘 ${ec.kind || ''} ${ec.type} in ${ec.sign} (${ec.deg}°)`.replace(/\\s+/g, ' '),\n      toUtc(ec.at), addMin(ec.at, 60),\n      `Eclipse peak. Avoid scheduling irreversible launches within ±1 day; observe and review. (AstroDial)`);\n  }\n}\nif (plan.sync_ingresses) {\n  for (const ing of cal.ingresses || []) {\n    const at = String(ing).slice(0, 16);\n    add('ingress', `➡ Ingress: ${String(ing).slice(17)}`, toUtc(at), addMin(at, 30),\n      'Planetary sign ingress. (AstroDial)');\n  }\n}\nif (events.length === 0) return [{ json: { valid: true, summary: '', event_type: 'none',\n  note: 'No events matched preferences this week.' } }];\nreturn events.map((e) => ({ json: e }));\n"
       },
-      "id": "format-gcal-events",
-      "name": "Format Calendar Events",
+      "id": "parse-filter-calendar-events-79",
+      "name": "Parse & Filter Calendar Events",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [720, 560]
+      "position": [
+        1200,
+        640
+      ]
     },
     {
       "parameters": {
         "conditions": {
           "options": {
-            "caseSensitive": true,
+            "caseSensitive": false,
             "leftValue": "",
-            "typeValidation": "strict",
+            "typeValidation": "loose",
             "version": 2
           },
           "conditions": [
             {
-              "id": "cond-event-summary",
+              "id": "has-events-to-sync-cond-80",
               "leftValue": "={{ $json.summary }}",
               "rightValue": "",
               "operator": {
@@ -135,52 +302,592 @@
         },
         "options": {}
       },
-      "id": "check-has-events",
-      "name": "Has Valid Event?",
+      "id": "has-events-to-sync-81",
+      "name": "Has Events to Sync?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [960, 560]
+      "position": [
+        1440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Dedupe against workflow static data so manual re-runs and overlapping\n// windows never create duplicate calendar events.\nconst store = $getWorkflowStaticData('global');\nstore.syncedEvents = store.syncedEvents || {};\nconst fresh = $input.all().map((i) => i.json)\n  .filter((e) => !store.syncedEvents[e.dedupe_key]);\nreturn fresh.map((e) => ({ json: e }));\n"
+      },
+      "id": "remove-already-synced-events-82",
+      "name": "Remove Already-Synced Events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-event-type-voc-moon-83",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "voc",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "VoC Moon"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-event-type-ritual-window-84",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "ritual",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Ritual Window"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-by-event-type-eclipse-85",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "eclipse",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Eclipse"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Station / Ingress"
+        }
+      },
+      "id": "route-by-event-type-86",
+      "name": "Route by Event Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1920,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "style-voc-moon-event-color-id-87",
+              "name": "event_color_id",
+              "value": "8",
+              "type": "string"
+            },
+            {
+              "id": "style-voc-moon-event-guidance-88",
+              "name": "event_guidance",
+              "value": "Avoid launches/signings; routine work only.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "style-voc-moon-89",
+      "name": "Style: VoC Moon",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2160,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "style-ritual-window-event-color-id-90",
+              "name": "event_color_id",
+              "value": "10",
+              "type": "string"
+            },
+            {
+              "id": "style-ritual-window-event-guidance-91",
+              "name": "event_guidance",
+              "value": "VoC-free window — favour launches and intention-setting.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "style-ritual-window-92",
+      "name": "Style: Ritual Window",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2160,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "style-eclipse-event-color-id-93",
+              "name": "event_color_id",
+              "value": "11",
+              "type": "string"
+            },
+            {
+              "id": "style-eclipse-event-guidance-94",
+              "name": "event_guidance",
+              "value": "High-impact day — observe, review, avoid irreversible moves.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "style-eclipse-95",
+      "name": "Style: Eclipse",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2160,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "style-station-ingress-event-color-id-96",
+              "name": "event_color_id",
+              "value": "5",
+              "type": "string"
+            },
+            {
+              "id": "style-station-ingress-event-guidance-97",
+              "name": "event_guidance",
+              "value": "Directional pivot — review plans in this planet's domain.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "style-station-ingress-98",
+      "name": "Style: Station / Ingress",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2160,
+        900
+      ]
     },
     {
       "parameters": {
         "calendar": {
           "__rl": true,
           "mode": "id",
-          "value": "primary"
+          "value": "={{ $json.google_calendar_id }}"
         },
         "start": "={{ $json.start }}",
         "end": "={{ $json.end }}",
         "additionalFields": {
-          "description": "={{ $json.description }}",
-          "summary": "={{ $json.summary }}"
+          "summary": "={{ $json.summary }}",
+          "description": "={{ $json.description + '\\n\\nGuidance: ' + $json.event_guidance }}",
+          "color": "={{ $json.event_color_id }}",
+          "reminders": {
+            "useDefault": false,
+            "overrides": [
+              {
+                "method": "popup",
+                "minutes": "={{ $json.reminder_minutes_before }}"
+              }
+            ]
+          }
         }
       },
-      "id": "create-gcal-event",
+      "id": "create-google-calendar-event-99",
       "name": "Create Google Calendar Event",
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1.2,
-      "position": [1260, 540]
+      "position": [
+        2400,
+        640
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Calendar account (replace me)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "notes": "Failures go to the error output (alert email) instead of silently dropping events."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs per created event; only now is the dedupe key persisted, so a failed\n// creation is retried on the next run instead of being remembered as done.\n// NOTE: $json here is the Google Calendar API response; the event fields are\n// recovered from the style node that fed the creation node.\nconst created = $input.first().json;\nconst createdStart = created.start?.dateTime || created.start?.date || '';\nconst source = $('Route by Event Type').all()\n  .map((i) => i.json)\n  .find((e) => created.summary && e.summary === created.summary &&\n    (!createdStart || String(e.start).slice(0, 10) === String(createdStart).slice(0, 10))) || {};\nconst store = $getWorkflowStaticData('global');\nstore.syncedEvents = store.syncedEvents || {};\nif (source.dedupe_key) {\n  store.syncedEvents[source.dedupe_key] = { synced_at: new Date().toISOString(),\n    google_event_id: created.id || null };\n}\n// Keep ~8 weeks of keys (events are weekly); prune oldest beyond 400 entries.\nconst keys = Object.keys(store.syncedEvents);\nif (keys.length > 400) {\n  keys.sort((a, b) => String(store.syncedEvents[a].synced_at)\n    .localeCompare(String(store.syncedEvents[b].synced_at)));\n  for (const k of keys.slice(0, keys.length - 400)) delete store.syncedEvents[k];\n}\nreturn [{ json: { summary: created.summary || source.summary || '',\n  event_type: source.event_type || '', start: source.start || '',\n  dedupe_key: source.dedupe_key || '', google_event_id: created.id || '',\n  synced_at: new Date().toISOString() } }];\n"
+      },
+      "id": "mark-event-as-synced-100",
+      "name": "Mark Event as Synced",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Calendar Sync Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Synced At (UTC)": "={{ $json.synced_at }}",
+            "Event": "={{ $json.summary }}",
+            "Type": "={{ $json.event_type }}",
+            "Start (UTC)": "={{ $json.start }}",
+            "Google Event ID": "={{ $json.google_event_id }}",
+            "Dedupe Key": "={{ $json.dedupe_key }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-synced-event-to-google-sheets-optional-101",
+      "name": "Log Synced Event to Google Sheets (Optional)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2880,
+        640
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account (replace me)"
+        }
+      },
+      "disabled": true,
+      "notes": "OPTIONAL audit log, disabled by default. Enable after setting your Sheet ID and column headers."
+    },
+    {
+      "parameters": {
+        "jsCode": "const prefs = $('User Preferences').first().json;\nconst item = $input.first().json || {};\nconst detail = item.error_detail || item.error?.message || item.message ||\n  JSON.stringify(item).slice(0, 800);\nreturn [{ json: { alert_email: prefs.alert_email,\n  subject: '⚠ AstroDial Calendar Sync failed — action needed',\n  html_body: `<h3>Electional Calendar Sync failed</h3>\n<p>The calendar fetch or an event creation failed after retries. Already-created events are\nremembered, so re-running will only create the missing ones.</p>\n<p><strong>Detail:</strong> ${String(detail).replace(/</g, '&lt;')}</p>\n<p>Check your AstroDial credential / quota and Google Calendar connection, then re-run manually.</p>` } }];\n"
+      },
+      "id": "build-failure-alert-102",
+      "name": "Build Failure Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        920
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.alert_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html_body }}",
+        "options": {}
+      },
+      "id": "send-failure-alert-via-gmail-103",
+      "name": "Send Failure Alert via Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        920
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account (replace me)"
+        }
+      }
     }
   ],
   "connections": {
     "Every Monday 08:00": {
-      "main": [[{ "node": "Fetch VoC Moon & Ritual Windows", "type": "main", "index": 0 }]]
-    },
-    "Fetch VoC Moon & Ritual Windows": {
-      "main": [[{ "node": "Format Calendar Events", "type": "main", "index": 0 }]]
-    },
-    "Format Calendar Events": {
-      "main": [[{ "node": "Has Valid Event?", "type": "main", "index": 0 }]]
-    },
-    "Has Valid Event?": {
       "main": [
-        [{ "node": "Create Google Calendar Event", "type": "main", "index": 0 }],
-        []
+        [
+          {
+            "node": "User Preferences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User Preferences": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sync Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sync Plan": {
+      "main": [
+        [
+          {
+            "node": "Fetch Electional Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Electional Calendar": {
+      "main": [
+        [
+          {
+            "node": "Parse & Filter Calendar Events",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Filter Calendar Events": {
+      "main": [
+        [
+          {
+            "node": "Has Events to Sync?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Events to Sync?": {
+      "main": [
+        [
+          {
+            "node": "Remove Already-Synced Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Already-Synced Events": {
+      "main": [
+        [
+          {
+            "node": "Route by Event Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Event Type": {
+      "main": [
+        [
+          {
+            "node": "Style: VoC Moon",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Style: Ritual Window",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Style: Eclipse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Style: Station / Ingress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Style: VoC Moon": {
+      "main": [
+        [
+          {
+            "node": "Create Google Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Style: Ritual Window": {
+      "main": [
+        [
+          {
+            "node": "Create Google Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Style: Eclipse": {
+      "main": [
+        [
+          {
+            "node": "Create Google Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Style: Station / Ingress": {
+      "main": [
+        [
+          {
+            "node": "Create Google Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "Mark Event as Synced",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Event as Synced": {
+      "main": [
+        [
+          {
+            "node": "Log Synced Event to Google Sheets (Optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Failure Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Failure Alert via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
   "meta": {
     "templateCredsSetupCompleted": false
   }
