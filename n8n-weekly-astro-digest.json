@@ -92,7 +92,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ start_date: $now.toFormat('yyyy-MM-dd'), end_date: $now.plus({ days: 7 }).toFormat('yyyy-MM-dd'), timezone: 'America/New_York', include_voc: true, include_eclipses: true, include_sign_impacts: true, lang: 'en' }) }}"
+        "jsonBody": "={{ JSON.stringify({ start_date: $now.toFormat('yyyy-MM-dd'), end_date: $now.plus({ days: 6 }).toFormat('yyyy-MM-dd'), timezone: 'America/New_York', include_voc: true, include_eclipses: true, include_sign_impacts: true, lang: 'en' }) }}"
       },
       "id": "fetch-cosmic-calendar",
       "name": "Fetch Weekly Cosmic Calendar",

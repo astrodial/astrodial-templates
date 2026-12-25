@@ -24,7 +24,7 @@ paths:
                 include_sky_now: { type: boolean, default: true }
                 natal: { type: object, description: "Optional birth profile for personal natal Moon house transit" }
                 house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
-                lang: { type: string, enum: [en, zh-TW], default: en }
+                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
       responses:
         "200":
           description: Daily Moon JSON
@@ -56,7 +56,7 @@ paths:
                   items: { type: string, enum: [Chiron, Lilith, PartOfFortune, Vertex] }
                 orbs: { type: object, description: "Optional custom aspect orb overrides (conjunction/sextile/square/trine/opposition/luminary_bonus)" }
                 detail_level: { type: string, enum: [full, summary], default: full }
-                lang: { type: string, enum: [en, zh-TW], default: en }
+                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
       responses:
         "200":
           description: Token-optimized natal chart JSON
@@ -83,7 +83,7 @@ paths:
                 include_composite: { type: boolean, default: false }
                 include_score: { type: boolean, default: false }
                 include_bazi_match: { type: boolean, default: false }
-                lang: { type: string, enum: [en, zh-TW], default: en }
+                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
       responses:
         "200":
           description: Synastry skeleton JSON
@@ -108,7 +108,7 @@ paths:
                   type: array
                   items: { type: string, enum: [Chiron, Lilith, PartOfFortune, Vertex] }
                 orbs: { type: object }
-                lang: { type: string, enum: [en, zh-TW], default: en }
+                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
       responses:
         "200":
           description: Transit forecast JSON
@@ -134,7 +134,7 @@ paths:
                 house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
                 include_mars: { type: boolean, default: false }
                 orb_deg: { type: number, default: 1.5 }
-                lang: { type: string, enum: [en, zh-TW], default: en }
+                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
       responses:
         "200":
           description: Personal transit timeline JSON
@@ -157,7 +157,7 @@ paths:
                 include_eclipses: { type: boolean, default: true }
                 include_sign_impacts: { type: boolean, default: true }
                 format: { type: string, enum: [json, ics], default: json }
-                lang: { type: string, enum: [en, zh-TW], default: en }
+                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
       responses:
         "200":
           description: Electional cosmic calendar JSON or RFC 5545 ICS
@@ -181,7 +181,7 @@ paths:
                 top_n: { type: integer, default: 10 }
                 focus_city: { type: string }
                 house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
-                lang: { type: string, enum: [en, zh-TW], default: en }
+                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
       responses:
         "200":
           description: Astrocartography GeoJSON, city ranking & optional Relocation Chart JSON
