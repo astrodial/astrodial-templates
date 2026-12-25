@@ -853,7 +853,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const d = $input.first().json;\nconst store = $getWorkflowStaticData('global');\nstore.sentDays = store.sentDays || {};\nstore.sentDays[d.dedupe_key] = { sent_at: new Date().toISOString(), alert_level: d.alert_level };\nconst keys = Object.keys(store.sentDays).sort();\nwhile (keys.length > 62) delete store.sentDays[keys.shift()];\nreturn [{ json: { dedupe_key: d.dedupe_key, date: d.today, channel: d.delivery_channel,\n  alert_level: d.alert_level, urgency_score: d.urgency_score,\n  sent_at: store.sentDays[d.dedupe_key].sent_at } }];\n"
+        "jsCode": "const d = $('Compile Daily Briefing').first().json;\nconst store = $getWorkflowStaticData('global');\nstore.sentDays = store.sentDays || {};\nstore.sentDays[d.dedupe_key] = { sent_at: new Date().toISOString(), alert_level: d.alert_level };\nconst keys = Object.keys(store.sentDays).sort();\nwhile (keys.length > 62) delete store.sentDays[keys.shift()];\nreturn [{ json: { dedupe_key: d.dedupe_key, date: d.today, channel: d.delivery_channel,\n  alert_level: d.alert_level, urgency_score: d.urgency_score,\n  sent_at: store.sentDays[d.dedupe_key].sent_at } }];\n"
       },
       "id": "mark-day-as-sent-55",
       "name": "Mark Day as Sent",

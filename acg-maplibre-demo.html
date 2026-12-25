@@ -170,6 +170,11 @@
         setStatus('Invalid payload: expected AstroDial response with a GeoJSON FeatureCollection.');
         return;
       }
+      if (!map.isStyleLoaded()) {
+        setStatus('Waiting for base map style to finish loading...');
+        map.once('load', () => renderAstrocartography(payload));
+        return;
+      }
 
       if (map.getLayer('acg-lines')) map.removeLayer('acg-lines');
       if (map.getSource('acg-source')) map.removeSource('acg-source');
