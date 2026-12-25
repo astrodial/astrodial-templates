@@ -1,187 +1,1542 @@
+# AstroDial v2.1.0 - Dify / Coze / Make OpenAPI 3.1 tool schema (12 POST /v1/* endpoints, 9 MCP tools).
+# Generated from apps/rapidapi-worker/openapi.rapidapi.json (v2.1.0); keep in sync when endpoints change.
+# Auth: free key (1,000 calls/month) at https://astrodial.app/free-key/?utm_source=dify&utm_medium=template&utm_campaign=v21_launch&utm_content=dify_schema
 openapi: 3.1.0
 info:
   title: AstroDial Astrology, Astrocartography & Electional Calendar API
-  version: 2.0.0
-  description: AI-ready Western (Whole Sign/Solar/Placidus/Alcabitus, Chiron/Lilith/PoF/Vertex, custom orbs) + English BaZi + Zi Wei natal charts, Synastry + 0-100 compatibility score + BaZi match + Composite Chart, Daily Moon, Personal Transits & 12-Month Timeline, Astrocartography (GeoJSON + City Ranking + Relocation Chart), and 90-day Cosmic Calendar (JSON/ICS).
+  version: 2.1.0
+  description: 'AstroDial v2.1 for Dify / Coze / Make custom HTTP tools: the 9 MCP tools as REST endpoints (getDailyMoon,
+    getHybridNatalChart, getSynastryReport, getTransitForecast, getTransitTimeline, getCosmicCalendar, getAstrocartography,
+    getAnnualReport, and get_chart_timing split into getReturnChart + getProgressions), plus natal chart SVG and eclipse search
+    (12 POST /v1/* endpoints). Western charts support 9 house systems (whole_sign, solar_sign, placidus, alcabitus, koch,
+    equal, campanus, regiomontanus, porphyry), Chiron/Lilith/PartOfFortune/Vertex, custom orbs, and opt-in interpretation_keys;
+    BaZi and Zi Wei are returned in English by default (18 locales via lang). Zero PII retention.
+
+
+    Authentication (configure in your Dify tool credentials, not in request bodies): (1) Free API key - 1,000 calls/month,
+    no credit card, from https://astrodial.app/free-key/?utm_source=dify&utm_medium=template&utm_campaign=v21_launch&utm_content=dify_schema
+    - call https://api.astrodial.app with header Authorization: Bearer <ad_free_key> (or X-Api-Key). Free tier is summary-locked;
+    flagship endpoints (/v1/transits, /v1/transits/timeline, /v1/astrocartography, /v1/annual-report, /v1/returns) are trial-capped
+    at 10 calls/month each. (2) Paid RapidAPI plans (Basic $0/100 calls/month, Pro $6/10,000, Ultra $19/100,000, Mega $49/500,000;
+    Annual Report from Pro up) - call https://astrodial.p.rapidapi.com with X-RapidAPI-Key and X-RapidAPI-Host: astrodial.p.rapidapi.com
+    headers. Pricing: https://astrodial.app/pricing/?utm_source=dify&utm_medium=template&utm_campaign=v21_launch&utm_content=pricing
+    . Full reference: GET https://api.astrodial.app/openapi.json'
+  contact:
+    name: AstroDial Support
+    email: astrodial.hq@gmail.com
+    url: https://astrodial.app/?utm_source=dify&utm_medium=template&utm_campaign=v21_launch
 servers:
-  - url: https://astrodial.p.rapidapi.com
+- url: https://api.astrodial.app
+  description: 'Free API key (Authorization: Bearer ad_free_*) or direct API host'
+- url: https://astrodial.p.rapidapi.com
+  description: RapidAPI gateway (X-RapidAPI-Key + X-RapidAPI-Host headers)
 paths:
   /v1/moon/daily:
     post:
       operationId: getDailyMoon
-      summary: Daily Moon sign, phase, illumination %, VoC Moon periods, sky-now retrogrades & optional natal house transit
+      summary: Daily Moon Phase, VoC Alert & Optional Personal House Transit
+      description: Return Moon sign, exact lunar phase & illumination %, next Moon sign ingress time, today's Void-of-Course
+        (VoC) Moon periods, days until next New/Full Moon, sky-now planetary retrogrades, and optional personal natal house
+        transit.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [date]
-              properties:
-                date: { type: string, description: "ISO date YYYY-MM-DD (1900-2100)" }
-                time: { type: string, description: "Optional local time HH:MM (default 12:00)" }
-                timezone: { type: string, default: UTC }
-                include_sky_now: { type: boolean, default: true }
-                natal: { type: object, description: "Optional birth profile for personal natal Moon house transit" }
-                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
-                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
+              $ref: '#/components/schemas/DailyMoonRequest'
+            example:
+              date: '2026-06-15'
+              time: 08:00
+              timezone: America/New_York
+              include_sky_now: true
+              lang: en
       responses:
-        "200":
-          description: Daily Moon JSON
+        '200':
+          description: Calculated daily Moon JSON payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/natal/hybrid:
     post:
       operationId: getHybridNatalChart
-      summary: Calculate hybrid Western + BaZi + Zi Wei natal chart
+      summary: Hybrid Western + BaZi + Zi Wei Natal Chart
+      description: "Calculate a unified Western natal chart (9 house systems: Whole Sign, Solar Sign, Placidus, Alcabitus,\
+        \ Koch, Equal, Campanus, Regiomontanus, Porphyry; house rulers, 5-aspect patterns, optional Chiron/Lilith/PartOfFortune/Vertex,\
+        \ optional fixed-star conjunctions, declination parallels, and interpretation_keys, custom orbs, unknown birth-time\
+        \ sensitivity), English BaZi (Four Pillars), and Zi Wei Dou Shu chart with historical DST (1900\u20132100) and true\
+        \ solar time calibration."
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [birth_date]
-              properties:
-                birth_date: { type: string, description: "ISO date YYYY-MM-DD (1900-2100)" }
-                birth_time: { type: string, description: "Optional 24h local time HH:MM (omit for 24h unknown-time sensitivity analysis)" }
-                gender: { type: string, enum: [male, female], default: male }
-                city: { type: string, description: "Built-in global or Greater China city name" }
-                latitude: { type: number }
-                longitude: { type: number }
-                timezone: { type: string, description: "IANA timezone e.g. America/New_York" }
-                systems:
-                  type: array
-                  items: { type: string, enum: [western, bazi, ziwei] }
-                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
-                extra_bodies:
-                  type: array
-                  items: { type: string, enum: [Chiron, Lilith, PartOfFortune, Vertex] }
-                orbs: { type: object, description: "Optional custom aspect orb overrides (conjunction/sextile/square/trine/opposition/luminary_bonus)" }
-                detail_level: { type: string, enum: [full, summary], default: full }
-                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
+              $ref: '#/components/schemas/HybridNatalChartRequest'
+            example:
+              birth_date: '1985-07-04'
+              birth_time: '14:30'
+              gender: female
+              city: New York
+              systems:
+              - western
+              - bazi
+              - ziwei
+              house_system: placidus
+              extra_bodies:
+              - Chiron
+              - Lilith
+              detail_level: full
+              use_true_solar_time: true
+              late_zi_rule: next_day
+              lang: en
       responses:
-        "200":
-          description: Token-optimized natal chart JSON
+        '200':
+          description: Calculated hybrid natal chart JSON payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/synastry:
     post:
       operationId: getSynastryReport
-      summary: Noise-filtered dual-chart synastry + optional compatibility score, BaZi match & Composite Chart
+      summary: Noise-Filtered Synastry, Compatibility Score, BaZi Match & Composite Chart
+      description: "Calculate noise-filtered dual-chart synastry (including same-planet aspects and outer-planet noise filtering)\
+        \ with optional transparent 0\u2013100 four-dimension compatibility score, English BaZi relationship matching, extra\
+        \ bodies, custom orbs, and midpoint Composite Chart."
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [person_a, person_b]
-              properties:
-                person_a: { type: object }
-                person_b: { type: object }
-                strict_sign_aspects: { type: boolean, default: true }
-                orb_mode: { type: string, enum: [standard, tight], default: standard }
-                orbs: { type: object }
-                extra_bodies:
-                  type: array
-                  items: { type: string, enum: [Chiron, Lilith, PartOfFortune, Vertex] }
-                include_composite: { type: boolean, default: false }
-                include_score: { type: boolean, default: false }
-                include_bazi_match: { type: boolean, default: false }
-                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
+              $ref: '#/components/schemas/SynastryRequest'
+            example:
+              person_a:
+                birth_date: '1990-08-15'
+                birth_time: '10:00'
+                city: Taipei
+              person_b:
+                birth_date: '1992-03-20'
+                birth_time: 09:00
+                city: New York
+              strict_sign_aspects: true
+              orb_mode: standard
+              max_aspects: 15
+              include_composite: true
+              include_score: true
+              include_bazi_match: true
+              lang: en
       responses:
-        "200":
-          description: Synastry skeleton JSON
+        '200':
+          description: Calculated synastry skeleton JSON payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/transits:
     post:
       operationId: getTransitForecast
-      summary: Personal planetary transit forecast with applying/separating detection
+      summary: Personal Transit Forecast
+      description: Calculate top high-impact planetary transits against a natal chart with velocity-based applying/separating
+        detection, optional Chiron/Lilith, custom orbs, and outer-planet house focus.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [birth_date, target_date]
-              properties:
-                birth_date: { type: string }
-                birth_time: { type: string }
-                city: { type: string }
-                target_date: { type: string }
-                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
-                extra_bodies:
-                  type: array
-                  items: { type: string, enum: [Chiron, Lilith, PartOfFortune, Vertex] }
-                orbs: { type: object }
-                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
+              $ref: '#/components/schemas/TransitForecastRequest'
+            example:
+              birth_date: '1990-08-15'
+              birth_time: '10:00'
+              city: Taipei
+              target_date: '2026-06-15'
+              target_time: '12:00'
+              target_timezone: UTC
+              house_system: whole_sign
+              max_transits: 8
+              lang: en
       responses:
-        "200":
-          description: Transit forecast JSON
+        '200':
+          description: Calculated transit forecast JSON payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/transits/timeline:
     post:
       operationId: getTransitTimeline
-      summary: 12-month personal slow-planet transit timeline (retrograde triple passes & house ingresses)
+      summary: 12-Month Personal Transit Timeline (Retrograde Passes & House Ingresses)
+      description: Compute a year-ahead personal transit timeline (up to 366 days) for slow planets (Jupiter through Pluto
+        plus optional Mars) against natal planets and angles, capturing enter/leave dates, retrograde triple passes (exact_hits[]),
+        and outer-planet natal house ingresses.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [birth_date, start_date, end_date]
-              properties:
-                birth_date: { type: string }
-                birth_time: { type: string }
-                city: { type: string }
-                start_date: { type: string }
-                end_date: { type: string, description: "Max 366-day window" }
-                timezone: { type: string, description: "Birth-place IANA timezone (BirthProfile only)" }
-                target_timezone: { type: string, description: "Timeline window & output IANA timezone (defaults to birth-place timezone)" }
-                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
-                include_mars: { type: boolean, default: false }
-                orb_deg: { type: number, default: 1.5 }
-                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
+              $ref: '#/components/schemas/TransitTimelineRequest'
+            example:
+              birth_date: '1990-08-15'
+              birth_time: '14:30'
+              city: Taipei
+              start_date: '2026-01-01'
+              end_date: '2026-12-31'
+              timezone: Asia/Taipei
+              target_timezone: Asia/Taipei
+              house_system: whole_sign
+              include_mars: false
+              orb_deg: 1.5
+              max_events: 60
+              lang: en
       responses:
-        "200":
-          description: Personal transit timeline JSON
+        '200':
+          description: Calculated personal transit timeline JSON payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters or date range > 366 days
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/calendar:
     post:
       operationId: getCosmicCalendar
-      summary: Dynamic electional cosmic calendar (VoC Moon, eclipses, ritual windows, 12-sign impacts; JSON or ICS)
+      summary: Dynamic Electional Cosmic Calendar (JSON or RFC 5545 ICS)
+      description: "Dynamically compute up to 90 days (1900\u20132100) of planetary retrogrades/stations, sign ingresses,\
+        \ New/Full Moons, Solar/Lunar Eclipses, exact Void-of-Course Moon periods, VoC-free New Moon ritual windows, mundane\
+        \ aspects, and 12-sign house impacts. Supports JSON (default) or RFC 5545 ICS export."
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [start_date, end_date]
-              properties:
-                start_date: { type: string }
-                end_date: { type: string }
-                timezone: { type: string, default: UTC }
-                include_voc: { type: boolean, default: true }
-                include_eclipses: { type: boolean, default: true }
-                include_sign_impacts: { type: boolean, default: true }
-                format: { type: string, enum: [json, ics], default: json }
-                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
+              $ref: '#/components/schemas/CosmicCalendarRequest'
+            example:
+              start_date: '2026-02-01'
+              end_date: '2026-04-30'
+              timezone: America/New_York
+              include_voc: true
+              include_eclipses: true
+              include_sign_impacts: true
+              format: json
+              lang: en
       responses:
-        "200":
-          description: Electional cosmic calendar JSON or RFC 5545 ICS
+        '200':
+          description: Calculated electional cosmic calendar (JSON or text/calendar ICS)
+          content:
+            application/json:
+              schema:
+                type: object
+            text/calendar:
+              schema:
+                type: string
+        '400':
+          description: Invalid input parameters or date range > 90 days
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/astrocartography:
     post:
       operationId: getAstrocartography
-      summary: Astrocartography GeoJSON planetary lines, themed city distance ranking & Relocation Chart
+      summary: Astrocartography Map (GeoJSON), Themed City Ranking & Relocation Chart
+      description: 'All-in-one Astrocartography (ACG) engine: solves global MC/IC/ASC/DSC planetary lines as a standard GeoJSON
+        FeatureCollection, ranks built-in or custom cities by shortest spherical distance (km) for a theme (love/career/home/growth/all),
+        and optionally computes a Relocation Chart for a focus city.'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [birth_date]
-              properties:
-                birth_date: { type: string }
-                birth_time: { type: string }
-                city: { type: string }
-                theme: { type: string, enum: [love, career, home, growth, all], default: all }
-                include_geojson: { type: boolean, default: true }
-                top_n: { type: integer, default: 10 }
-                focus_city: { type: string }
-                house_system: { type: string, enum: [whole_sign, solar_sign, placidus, alcabitus], default: whole_sign }
-                lang: { type: string, enum: [en, zh-TW, zh-CN, ja, ko, es, fr, de, pt, it, nl, pl, ru, uk, tr, vi, th, id], default: en }
+              $ref: '#/components/schemas/AstrocartographyRequest'
+            example:
+              birth_date: '1988-05-12'
+              birth_time: 09:30
+              city: Taipei
+              theme: career
+              focus_city: Lisbon
+              house_system: placidus
+              include_geojson: true
+              top_n: 10
+              lang: en
       responses:
-        "200":
-          description: Astrocartography GeoJSON, city ranking & optional Relocation Chart JSON
+        '200':
+          description: Calculated Astrocartography GeoJSON, city ranking & optional Relocation Chart
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/annual-report:
+    post:
+      operationId: getAnnualReport
+      summary: Annual Report Data Pack (L1 / L2 Interpretation Keys)
+      description: 'One call returns a full calendar year: personal transit timeline (retrograde passes, house ingresses),
+        monthly index, chunked cosmic calendar (lunations, eclipses, stations, ingresses), optional merged ICS, and the solar
+        return chart. L1 by default; include_interpretation_keys: true upgrades to L2 with language-neutral interpretation_keys,
+        theme_summary, and peak_periods ready for your LLM.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnualReportRequest'
+            example:
+              birth_date: '1990-06-15'
+              birth_time: 08:30
+              city: Taipei
+              timezone: Asia/Taipei
+              year: 2027
+              include_interpretation_keys: true
+              house_system: whole_sign
+              lang: en
+      responses:
+        '200':
+          description: Annual report JSON payload (meta.level is L1 or L2)
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/returns:
+    post:
+      operationId: getReturnChart
+      summary: Solar & Lunar Return Charts
+      description: 'Exact UTC instant the Sun (solar, for a calendar year) or Moon (lunar, next after search_from) returns
+        to its natal ecliptic longitude, with all planet positions and return-chart angles/houses/planet houses. Optional
+        relocation coordinates cast the return chart for another place. include_interpretation_keys: true adds L2 interpretation_keys
+        + theme_summary.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnChartRequest'
+            example:
+              birth_date: '1990-06-15'
+              birth_time: 08:30
+              city: Taipei
+              timezone: Asia/Taipei
+              type: solar
+              year: 2027
+              house_system: whole_sign
+              lang: en
+      responses:
+        '200':
+          description: Return chart JSON payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/progressions:
+    post:
+      operationId: getProgressions
+      summary: Secondary Progressions (Day-for-a-Year)
+      description: 'Progressed chart for a target date: planet positions, progressed angles/houses/planet houses, age in tropical
+        years, and optional progressed Moon sign ingresses up to moon_ingress_until (max 10 years). include_interpretation_keys:
+        true adds L2 interpretation_keys (progressed-to-natal, 1.5 deg orb) + theme_summary.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressionsRequest'
+            example:
+              birth_date: '1990-06-15'
+              birth_time: 08:30
+              city: Taipei
+              timezone: Asia/Taipei
+              target_date: '2027-06-15'
+              moon_ingress_until: '2030-06-15'
+              house_system: whole_sign
+              lang: en
+      responses:
+        '200':
+          description: Progressed chart JSON payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/chart/svg:
+    post:
+      operationId: getNatalChartSvg
+      summary: Natal Chart Wheel SVG
+      description: Render the natal chart wheel as a self-contained SVG string (bodies, house cusps, aspect lines; light/dark/mono
+        themes). format json (default) returns an { svg, meta } envelope; format svg returns the raw image/svg+xml body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NatalChartSvgRequest'
+            example:
+              birth_date: '1990-06-15'
+              birth_time: 08:30
+              city: Taipei
+              timezone: Asia/Taipei
+              house_system: placidus
+              theme: light
+              size: 640
+              format: json
+              lang: en
+      responses:
+        '200':
+          description: SVG envelope JSON, or raw SVG when format is svg
+          content:
+            application/json:
+              schema:
+                type: object
+            image/svg+xml:
+              schema:
+                type: string
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/eclipses:
+    post:
+      operationId: getEclipses
+      summary: Solar & Lunar Eclipse Search
+      description: 'Upcoming solar and lunar eclipses after from_date (default today UTC): peak instant, kind (penumbral/partial/annular/total),
+        obscuration, eclipsed-body sign and degree, greatest-eclipse point (solar) or contact semi-durations (lunar). count
+        is per type; results merge by peak time.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EclipsesRequest'
+            example:
+              from_date: '2027-01-01'
+              count: 4
+              type: both
+              lang: en
+      responses:
+        '200':
+          description: Eclipse list JSON payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid input parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    BirthProfile:
+      type: object
+      required:
+      - birth_date
+      properties:
+        birth_date:
+          type: string
+          description: "Birth date in YYYY-MM-DD format (1900\u20132100)."
+          example: '1985-07-04'
+        birth_time:
+          type: string
+          description: Local civil birth time in HH:MM (24-hour) format. Omit for unknown birth time (solar sign mode + 24h
+            sensitivity analysis).
+          example: '14:30'
+        gender:
+          type: string
+          enum:
+          - male
+          - female
+          default: male
+          description: Used for BaZi Da Yun direction and Zi Wei Dou Shu Yin/Yang polarity.
+        city:
+          type: string
+          description: Major global city name (auto-resolves coordinates and IANA timezone).
+          example: New York
+        latitude:
+          type: number
+          description: Optional explicit birth latitude (-90 to 90).
+          example: 40.7128
+        longitude:
+          type: number
+          description: Optional explicit birth longitude (-180 to 180).
+          example: -74.006
+        timezone:
+          type: string
+          description: Optional IANA timezone (e.g., America/New_York, Asia/Taipei).
+          example: America/New_York
+        use_true_solar_time:
+          type: boolean
+          default: true
+          description: Apply longitude offset + Equation of Time true solar time calibration.
+        late_zi_rule:
+          type: string
+          enum:
+          - next_day
+          - same_day
+          default: next_day
+          description: "Day-pillar boundary rule for Late Zi hour (23:00\u201323:59)."
+    CustomOrbs:
+      type: object
+      description: Optional per-aspect orb overrides (degrees) with safe bounds.
+      properties:
+        conjunction:
+          type: number
+          minimum: 0.5
+          maximum: 12
+        sextile:
+          type: number
+          minimum: 0.5
+          maximum: 10
+        square:
+          type: number
+          minimum: 0.5
+          maximum: 12
+        trine:
+          type: number
+          minimum: 0.5
+          maximum: 12
+        opposition:
+          type: number
+          minimum: 0.5
+          maximum: 12
+        luminary_bonus:
+          type: number
+          minimum: 0
+          maximum: 4
+    DailyMoonRequest:
+      type: object
+      required:
+      - date
+      properties:
+        date:
+          type: string
+          description: "Target date in YYYY-MM-DD format (1900\u20132100)."
+          example: '2026-06-15'
+        time:
+          type: string
+          description: Optional local time HH:MM (default 12:00).
+          example: 08:00
+        timezone:
+          type: string
+          default: UTC
+          description: IANA timezone for Moon ingress and VoC timestamps.
+        include_sky_now:
+          type: boolean
+          default: true
+          description: Include current positions and retrograde status of all major planets.
+        natal:
+          $ref: '#/components/schemas/BirthProfile'
+          description: Optional natal profile to compute which personal house the Moon transits today.
+        house_system:
+          type: string
+          enum:
+          - whole_sign
+          - solar_sign
+          - placidus
+          - alcabitus
+          - koch
+          - equal
+          - campanus
+          - regiomontanus
+          - porphyry
+          default: whole_sign
+        lang:
+          type: string
+          enum:
+          - en
+          - zh-TW
+          - zh-CN
+          - ja
+          - ko
+          - es
+          - fr
+          - de
+          - pt
+          - it
+          - nl
+          - pl
+          - ru
+          - uk
+          - tr
+          - vi
+          - th
+          - id
+          default: en
+    HybridNatalChartRequest:
+      allOf:
+      - $ref: '#/components/schemas/BirthProfile'
+      - type: object
+        properties:
+          systems:
+            type: array
+            minItems: 1
+            items:
+              type: string
+              enum:
+              - western
+              - bazi
+              - ziwei
+            default:
+            - western
+            - bazi
+            - ziwei
+            description: Astrology systems to include in the response.
+          house_system:
+            type: string
+            enum:
+            - whole_sign
+            - solar_sign
+            - placidus
+            - alcabitus
+            - koch
+            - equal
+            - campanus
+            - regiomontanus
+            - porphyry
+            default: whole_sign
+            description: Western house system (polar circle latitudes safely fallback to whole_sign).
+          extra_bodies:
+            type: array
+            items:
+              type: string
+              enum:
+              - Chiron
+              - Lilith
+              - PartOfFortune
+              - Vertex
+            description: Optional extended Western bodies to compute and include in aspects.
+          orbs:
+            $ref: '#/components/schemas/CustomOrbs'
+          detail_level:
+            type: string
+            enum:
+            - full
+            - summary
+            default: full
+            description: Use summary for compact token-optimized responses.
+          include_interpretation_keys:
+            type: boolean
+            default: false
+            description: 'Opt-in L2 layer: add language-neutral interpretation_keys + theme_summary for natal aspects (additive;
+              default response unchanged).'
+          include_fixed_stars:
+            type: boolean
+            default: false
+            description: 'Opt-in: add western.fixed_stars fixed-star conjunctions (precession-corrected, canonical English
+              body/star names; additive).'
+          fixed_star_orb_deg:
+            type: number
+            minimum: 0.1
+            maximum: 3
+            default: 1
+            description: Fixed-star conjunction orb in degrees.
+          include_declination_aspects:
+            type: boolean
+            default: false
+            description: 'Opt-in: add western.declinations + western.declination_aspects (parallels/contra-parallels; additive).'
+          declination_orb_deg:
+            type: number
+            minimum: 0.1
+            maximum: 3
+            default: 1
+            description: Declination parallel orb in degrees.
+          lang:
+            type: string
+            enum:
+            - en
+            - zh-TW
+            - zh-CN
+            - ja
+            - ko
+            - es
+            - fr
+            - de
+            - pt
+            - it
+            - nl
+            - pl
+            - ru
+            - uk
+            - tr
+            - vi
+            - th
+            - id
+            default: en
+            description: Output language (en is strictly English with zero CJK residue).
+    SynastryRequest:
+      type: object
+      required:
+      - person_a
+      - person_b
+      properties:
+        person_a:
+          $ref: '#/components/schemas/BirthProfile'
+        person_b:
+          $ref: '#/components/schemas/BirthProfile'
+        strict_sign_aspects:
+          type: boolean
+          default: true
+          description: Require aspects to match whole-sign geometry strictly.
+        orb_mode:
+          type: string
+          enum:
+          - standard
+          - tight
+          default: standard
+          description: Aspect orb tolerance mode.
+        orbs:
+          $ref: '#/components/schemas/CustomOrbs'
+        extra_bodies:
+          type: array
+          items:
+            type: string
+            enum:
+            - Chiron
+            - Lilith
+            - PartOfFortune
+            - Vertex
+        max_aspects:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 15
+          description: Maximum number of top-ranked inter-chart aspects returned.
+        include_composite:
+          type: boolean
+          default: false
+          description: Include a midpoint Composite Chart in the output.
+        include_score:
+          type: boolean
+          default: false
+          description: Include a transparent 0-100 four-dimension compatibility score and breakdown.
+        include_bazi_match:
+          type: boolean
+          default: false
+          description: Include English BaZi Day Pillar & Earthly Branch relationship matching.
+        lang:
+          type: string
+          enum:
+          - en
+          - zh-TW
+          - zh-CN
+          - ja
+          - ko
+          - es
+          - fr
+          - de
+          - pt
+          - it
+          - nl
+          - pl
+          - ru
+          - uk
+          - tr
+          - vi
+          - th
+          - id
+          default: en
+    TransitForecastRequest:
+      allOf:
+      - $ref: '#/components/schemas/BirthProfile'
+      - type: object
+        required:
+        - target_date
+        properties:
+          target_date:
+            type: string
+            description: Target transit date in YYYY-MM-DD format.
+            example: '2026-06-15'
+          target_time:
+            type: string
+            description: Optional target time in HH:MM format.
+            example: '12:00'
+          target_timezone:
+            type: string
+            description: Optional IANA timezone for target_date/target_time.
+            example: America/Los_Angeles
+          house_system:
+            type: string
+            enum:
+            - whole_sign
+            - solar_sign
+            - placidus
+            - alcabitus
+            - koch
+            - equal
+            - campanus
+            - regiomontanus
+            - porphyry
+            default: whole_sign
+          extra_bodies:
+            type: array
+            items:
+              type: string
+              enum:
+              - Chiron
+              - Lilith
+              - PartOfFortune
+              - Vertex
+          orbs:
+            $ref: '#/components/schemas/CustomOrbs'
+          max_transits:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 8
+            description: Maximum number of top transit aspects returned.
+          lang:
+            type: string
+            enum:
+            - en
+            - zh-TW
+            - zh-CN
+            - ja
+            - ko
+            - es
+            - fr
+            - de
+            - pt
+            - it
+            - nl
+            - pl
+            - ru
+            - uk
+            - tr
+            - vi
+            - th
+            - id
+            default: en
+    TransitTimelineRequest:
+      allOf:
+      - $ref: '#/components/schemas/BirthProfile'
+      - type: object
+        required:
+        - start_date
+        - end_date
+        properties:
+          start_date:
+            type: string
+            example: '2026-01-01'
+          end_date:
+            type: string
+            description: End date in YYYY-MM-DD format (max 366-day range).
+            example: '2026-12-31'
+          timezone:
+            type: string
+            description: Birth-place IANA timezone (BirthProfile). Not used for the timeline window; use target_timezone instead.
+          target_timezone:
+            type: string
+            description: IANA timezone for the timeline window (start_date/end_date) and output timestamps. Defaults to the
+              birth-place timezone.
+            example: UTC
+          house_system:
+            type: string
+            enum:
+            - whole_sign
+            - solar_sign
+            - placidus
+            - alcabitus
+            - koch
+            - equal
+            - campanus
+            - regiomontanus
+            - porphyry
+            default: whole_sign
+          include_mars:
+            type: boolean
+            default: false
+          orb_deg:
+            type: number
+            minimum: 0.5
+            maximum: 3
+            default: 1.5
+          max_events:
+            type: integer
+            minimum: 1
+            maximum: 120
+            default: 60
+          lang:
+            type: string
+            enum:
+            - en
+            - zh-TW
+            - zh-CN
+            - ja
+            - ko
+            - es
+            - fr
+            - de
+            - pt
+            - it
+            - nl
+            - pl
+            - ru
+            - uk
+            - tr
+            - vi
+            - th
+            - id
+            default: en
+    CosmicCalendarRequest:
+      type: object
+      required:
+      - start_date
+      - end_date
+      properties:
+        start_date:
+          type: string
+          description: Start date in YYYY-MM-DD format.
+          example: '2026-02-01'
+        end_date:
+          type: string
+          description: End date in YYYY-MM-DD format (max 90-day range).
+          example: '2026-04-30'
+        timezone:
+          type: string
+          default: UTC
+          description: IANA timezone for event timestamps.
+          example: America/New_York
+        include_voc:
+          type: boolean
+          default: true
+          description: Include Void-of-Course Moon periods.
+        include_eclipses:
+          type: boolean
+          default: true
+          description: Include solar and lunar eclipses.
+        include_sign_impacts:
+          type: boolean
+          default: true
+          description: Include 12-sign impact summaries.
+        format:
+          type: string
+          enum:
+          - json
+          - ics
+          default: json
+          description: Return structured JSON (default) or an RFC 5545 .ics calendar file.
+        lang:
+          type: string
+          enum:
+          - en
+          - zh-TW
+          - zh-CN
+          - ja
+          - ko
+          - es
+          - fr
+          - de
+          - pt
+          - it
+          - nl
+          - pl
+          - ru
+          - uk
+          - tr
+          - vi
+          - th
+          - id
+          default: en
+    AstrocartographyRequest:
+      allOf:
+      - $ref: '#/components/schemas/BirthProfile'
+      - type: object
+        properties:
+          theme:
+            type: string
+            enum:
+            - love
+            - career
+            - home
+            - growth
+            - all
+            default: all
+            description: Life theme used to weight planetary lines for city ranking.
+          planets:
+            type: array
+            items:
+              type: string
+              enum:
+              - Sun
+              - Moon
+              - Mercury
+              - Venus
+              - Mars
+              - Jupiter
+              - Saturn
+              - Uranus
+              - Neptune
+              - Pluto
+          include_geojson:
+            type: boolean
+            default: true
+          lat_step_deg:
+            type: number
+            minimum: 1
+            maximum: 10
+            default: 3
+          orb_km:
+            type: number
+            minimum: 50
+            maximum: 1200
+            default: 450
+          top_n:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+          cities:
+            type: array
+            maxItems: 60
+            description: Optional custom candidate cities (built-in city names or { name, latitude, longitude }).
+            items:
+              oneOf:
+              - type: string
+                description: Built-in city name (e.g., Tokyo).
+              - type: object
+                required:
+                - name
+                - latitude
+                - longitude
+                properties:
+                  name:
+                    type: string
+                  latitude:
+                    type: number
+                    minimum: -90
+                    maximum: 90
+                  longitude:
+                    type: number
+                    minimum: -180
+                    maximum: 180
+          focus_city:
+            type: string
+            description: Optional focus city to compute a Relocation Chart.
+            example: Lisbon
+          focus_latitude:
+            type: number
+            minimum: -90
+            maximum: 90
+          focus_longitude:
+            type: number
+            minimum: -180
+            maximum: 180
+          house_system:
+            type: string
+            enum:
+            - whole_sign
+            - solar_sign
+            - placidus
+            - alcabitus
+            - koch
+            - equal
+            - campanus
+            - regiomontanus
+            - porphyry
+            default: whole_sign
+          lang:
+            type: string
+            enum:
+            - en
+            - zh-TW
+            - zh-CN
+            - ja
+            - ko
+            - es
+            - fr
+            - de
+            - pt
+            - it
+            - nl
+            - pl
+            - ru
+            - uk
+            - tr
+            - vi
+            - th
+            - id
+            default: en
+    ReturnChartRequest:
+      allOf:
+      - $ref: '#/components/schemas/BirthProfile'
+      - type: object
+        properties:
+          type:
+            type: string
+            enum:
+            - solar
+            - lunar
+            default: solar
+          year:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+            description: 'Solar return year (default: current UTC year).'
+          search_from:
+            type: string
+            description: 'Lunar return: first return after this YYYY-MM-DD date (default: today UTC).'
+          return_latitude:
+            type: number
+            minimum: -90
+            maximum: 90
+            description: Relocation latitude; must be paired with return_longitude.
+          return_longitude:
+            type: number
+            minimum: -180
+            maximum: 180
+            description: Relocation longitude; must be paired with return_latitude.
+          include_interpretation_keys:
+            type: boolean
+            default: false
+            description: 'L2: add language-neutral interpretation_keys (return namespace, aspects inside the return chart)
+              + theme_summary.'
+          include_labels:
+            type: boolean
+            default: false
+            description: Add localized labels sibling (body/sign/house names in lang, 18 locales); raw English keys unchanged.
+          house_system:
+            type: string
+            enum:
+            - whole_sign
+            - solar_sign
+            - placidus
+            - alcabitus
+            - koch
+            - equal
+            - campanus
+            - regiomontanus
+            - porphyry
+            default: whole_sign
+          lang:
+            type: string
+            enum:
+            - en
+            - zh-TW
+            - zh-CN
+            - ja
+            - ko
+            - es
+            - fr
+            - de
+            - pt
+            - it
+            - nl
+            - pl
+            - ru
+            - uk
+            - tr
+            - vi
+            - th
+            - id
+            default: en
+    ProgressionsRequest:
+      allOf:
+      - $ref: '#/components/schemas/BirthProfile'
+      - type: object
+        required:
+        - target_date
+        properties:
+          target_date:
+            type: string
+            description: Real-world date (YYYY-MM-DD) the progressed chart is cast for.
+            example: '2027-06-15'
+          moon_ingress_until:
+            type: string
+            description: Also list progressed Moon sign ingresses up to this YYYY-MM-DD date (max 10 years after target_date).
+          include_interpretation_keys:
+            type: boolean
+            default: false
+            description: 'L2: add language-neutral interpretation_keys (progression namespace, progressed-to-natal aspects
+              within 1.5 deg) + theme_summary.'
+          include_labels:
+            type: boolean
+            default: false
+            description: Add localized labels sibling (body/sign/house names in lang, 18 locales); raw English keys unchanged.
+          house_system:
+            type: string
+            enum:
+            - whole_sign
+            - solar_sign
+            - placidus
+            - alcabitus
+            - koch
+            - equal
+            - campanus
+            - regiomontanus
+            - porphyry
+            default: whole_sign
+          lang:
+            type: string
+            enum:
+            - en
+            - zh-TW
+            - zh-CN
+            - ja
+            - ko
+            - es
+            - fr
+            - de
+            - pt
+            - it
+            - nl
+            - pl
+            - ru
+            - uk
+            - tr
+            - vi
+            - th
+            - id
+            default: en
+    AnnualReportRequest:
+      allOf:
+      - $ref: '#/components/schemas/BirthProfile'
+      - type: object
+        required:
+        - year
+        properties:
+          year:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+            example: 2027
+          target_timezone:
+            type: string
+            description: 'IANA timezone for the report window/timestamps (default: birth-place timezone).'
+          include_mars:
+            type: boolean
+            default: false
+          orb_deg:
+            type: number
+            minimum: 0.5
+            maximum: 3
+            default: 1.5
+          max_events:
+            type: integer
+            minimum: 1
+            maximum: 120
+            default: 120
+          include_calendar:
+            type: boolean
+            default: true
+          include_voc_moon:
+            type: boolean
+            default: false
+          include_ics:
+            type: boolean
+            default: false
+            description: Also return the merged year ICS feed (opt-in; doubles calendar cost).
+          include_interpretation_keys:
+            type: boolean
+            default: false
+            description: 'L2: add interpretation_keys, theme_summary, peak_periods.'
+          house_system:
+            type: string
+            enum:
+            - whole_sign
+            - solar_sign
+            - placidus
+            - alcabitus
+            - koch
+            - equal
+            - campanus
+            - regiomontanus
+            - porphyry
+            default: whole_sign
+          lang:
+            type: string
+            enum:
+            - en
+            - zh-TW
+            - zh-CN
+            - ja
+            - ko
+            - es
+            - fr
+            - de
+            - pt
+            - it
+            - nl
+            - pl
+            - ru
+            - uk
+            - tr
+            - vi
+            - th
+            - id
+            default: en
+    NatalChartSvgRequest:
+      allOf:
+      - $ref: '#/components/schemas/BirthProfile'
+      - type: object
+        properties:
+          extra_bodies:
+            type: array
+            items:
+              type: string
+              enum:
+              - Chiron
+              - Lilith
+              - PartOfFortune
+              - Vertex
+          orbs:
+            $ref: '#/components/schemas/CustomOrbs'
+          theme:
+            type: string
+            enum:
+            - light
+            - dark
+            - mono
+            default: light
+          size:
+            type: integer
+            minimum: 240
+            maximum: 2000
+            default: 640
+          labels:
+            type: string
+            enum:
+            - glyph
+            - name
+            - both
+            - none
+            default: both
+          show_degrees:
+            type: boolean
+          show_aspect_lines:
+            type: boolean
+          format:
+            type: string
+            enum:
+            - json
+            - svg
+            default: json
+            description: 'json: { svg, meta } envelope; svg: raw image/svg+xml.'
+          house_system:
+            type: string
+            enum:
+            - whole_sign
+            - solar_sign
+            - placidus
+            - alcabitus
+            - koch
+            - equal
+            - campanus
+            - regiomontanus
+            - porphyry
+            default: whole_sign
+          lang:
+            type: string
+            enum:
+            - en
+            - zh-TW
+            - zh-CN
+            - ja
+            - ko
+            - es
+            - fr
+            - de
+            - pt
+            - it
+            - nl
+            - pl
+            - ru
+            - uk
+            - tr
+            - vi
+            - th
+            - id
+            default: en
+    EclipsesRequest:
+      type: object
+      properties:
+        from_date:
+          type: string
+          description: 'Search after this YYYY-MM-DD date (default: today UTC).'
+          example: '2027-01-01'
+        count:
+          type: integer
+          minimum: 1
+          maximum: 12
+          default: 4
+          description: Events per type (solar and lunar separately).
+        type:
+          type: string
+          enum:
+          - solar
+          - lunar
+          - both
+          default: both
+        include_labels:
+          type: boolean
+          default: false
+          description: Add per-event localized labels (type/kind/sign in lang, 18 locales); raw English keys unchanged.
+        lang:
+          type: string
+          enum:
+          - en
+          - zh-TW
+          - zh-CN
+          - ja
+          - ko
+          - es
+          - fr
+          - de
+          - pt
+          - it
+          - nl
+          - pl
+          - ru
+          - uk
+          - tr
+          - vi
+          - th
+          - id
+          default: en
+    ErrorResponse:
+      type: object
+      properties:
+        error_code:
+          type: string
+          example: INVALID_INPUT
+        message:
+          type: string
+          example: Invalid request payload.
+        hint:
+          type: string
+          example: Check required fields and date formats (YYYY-MM-DD).
+        limit_scope:
+          type: string
+          enum:
+          - minute
+          - day
+          - month
+          - flagship_month
+          description: 'Free-tier 429 only: which quota window was exhausted.'
+        retry_after_seconds:
+          type: integer
+          description: Free-tier 429 only; mirrors the Retry-After header.
+        upgrade_url:
+          type: string
+          format: uri
+          description: 'Free-tier 429 only: pricing page link with UTM attribution.'
